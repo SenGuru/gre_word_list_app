@@ -1,17 +1,24 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:gre_word_list_app/SharedPrefs.dart';
+import 'package:gre_word_list_app/database_helper.dart';
+import 'package:gre_word_list_app/main.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/tts.dart';
 import 'package:gre_word_list_app/word_list_review_page.dart';
 import 'package:lottie/lottie.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 
 class WordListPracticePage extends StatefulWidget {
+  WordDatabase db;
   int currentIndex;
   final List<Map<String, String>> wordList;
   bool? correctAnswer;
   WordListPracticePage({
     super.key,
+    required this.db,
     required this.currentIndex,
     required this.wordList,
   });
@@ -21,8 +28,33 @@ class WordListPracticePage extends StatefulWidget {
 }
 
 class _WordListPracticePageState extends State<WordListPracticePage> {
-   final TTSService ttsService = TTSService();
+  final TTSService ttsService = TTSService();
+  bool spellOutEnabled = false;
+  Timer? inactivityTimer;
+  int timeInterval = 10; // Default value, overridden by SharedPrefsHelper
+     @override
+  void initState() {
+    super.initState();
+    _speakWordIfEnabled(); // Automatically speak the word if the preference is enabled
+  }
+  bool getSpellOutPreference(){
+    return SharedPrefsHelper.getBool("spell_out");
+  }
 
+  void _speakWordIfEnabled() {
+    if (spellOutEnabled) {
+      final wordData = widget.wordList[widget.currentIndex];
+      ttsService.speak("${wordData["word"]}");
+    }
+  }
+  void _resetInactivityTimer() {
+    inactivityTimer?.cancel();
+  }
+  void dispose() {
+    inactivityTimer?.cancel();
+    super.dispose();
+  }
+  
   @override
   Widget build(BuildContext context) {
     final wordData = widget.wordList[widget.currentIndex];
@@ -39,6 +71,7 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
         )
       ),
         body: Container(
+          height: 1000,
           color: Themecolor.white,
           child: Column(
             children: [
@@ -100,7 +133,7 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                       ),
                                         ],
                                       ),
-                                ),
+                            ),
                     ),
           SizedBox(
             height: 10,
@@ -196,9 +229,10 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                               SizedBox(
                                 width: 130,
                               ),
-                              TextButton(onPressed: (){
+                              !spellOutEnabled?Container():Container(),
+                              !spellOutEnabled?                            TextButton(onPressed: (){
                           ttsService.speak("${wordData["word"]}");
-                        }, child: Text("Spell it out", style: TextStyle(color: Themecolor.primaryColorPurple),),)
+                        }, child: Text("Spell it out", style: TextStyle(color: Themecolor.primaryColorPurple),),):Container()
                         ],
                       ),
                     ],
@@ -236,7 +270,6 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                         wordData["meanings"]
                       );
                     },
-                    correctAnswer: widget.correctAnswer,
                   );
                 },
               ),
@@ -274,6 +307,12 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
             ),
             TextButton(
               onPressed: () {
+                Navigator.of(context).pushReplacement(
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                  MyApp(db: widget.db)
+                                ),
+                              );
               },
               child: Text('Yes'),
             ),
@@ -282,27 +321,30 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
       },
     );
   },
-  child: Container(
-    width: 400,
-    height: 50,
-    child: Center(
-      child: Text(
-        "Exit",
-        style: TextStyle(
+  child: Expanded(
+    child: Container(
+      width: 400,
+      height: 50,
+      child: Center(
+        child: Text(
+          "Exit",
+          style: TextStyle(
+            color: Themecolor.primaryColorPurple,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          width: 2,
           color: Themecolor.primaryColorPurple,
         ),
-        textAlign: TextAlign.center,
-      ),
-    ),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(15),
-      border: Border.all(
-        width: 2,
-        color: Themecolor.primaryColorPurple,
       ),
     ),
   ),
-)
+),                                               
+Text("Hello world")
 
             ],
           ),
@@ -315,6 +357,7 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (context) => WordListPracticePage(
+          db: widget.db,
           currentIndex: currentIndex + 1,
           wordList: widget.wordList,
         ),
@@ -356,10 +399,6 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
   }
 
 void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, String? meanings, ) async{
-  setState(() {
-    widget.correctAnswer=true;
-    
-  });
   if(!isCorrect){
     ttsService.speak("${word} means ${meanings}");
     await Future.delayed(Duration(seconds:2, milliseconds: 500));
@@ -372,33 +411,75 @@ void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, 
     },
   ).then((_) {
     
-    _navigateToNextWord(context); // Navigate to the next word after the animation
+    _navigateToNextWord(); // Navigate to the next word after the animation
   });
 
 }
 
-  void _navigateToNextWord(BuildContext context) {
+  void _navigateToNextWord() {
     if (widget.currentIndex + 1 < widget.wordList.length) {
       setState(() {
         widget.currentIndex++;
+        _speakWordIfEnabled();
       });
+    } else {
+      // End of the word list
+      Navigator.of(context).pop();
+    }
+  }
+  @override
+  void didUpdateWidget(covariant WordListPracticePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _speakWordIfEnabled(); // Automatically speak when a new word is displayed
   }
 }
-}
 
 
-class OptionsWidget extends StatelessWidget {
+class OptionsWidget extends StatefulWidget {
   final String label;
   final VoidCallback onOptionSelected;
   final bool isCorrect;
-  bool? correctAnswer;
+
   OptionsWidget({
     super.key,
     required this.label,
     required this.onOptionSelected,
     required this.isCorrect,
-    required this.correctAnswer,
   });
+
+  @override
+  State<OptionsWidget> createState() => _OptionsWidgetState();
+}
+
+class _OptionsWidgetState extends State<OptionsWidget> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startInactivityTimer();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel(); // Cancel the timer to avoid memory leaks
+    super.dispose();
+  }
+
+  void _startInactivityTimer() async{
+    _timer = Timer(Duration(seconds: await SharedPrefsHelper.getInt("time_interval")), () {
+      // Assume the user got it wrong if no interaction in 5 seconds
+      if (mounted) {
+        widget.onOptionSelected();
+      }
+    });
+  }
+
+  void _handleUserInteraction() {
+    _timer?.cancel(); // Cancel the timer if the user interacts
+    widget.onOptionSelected(); // Execute the callback
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -407,37 +488,42 @@ class OptionsWidget extends StatelessWidget {
           height: 15,
         ),
         InkWell(
-          onTap: onOptionSelected,
+          onTap: _handleUserInteraction, // Handle user interaction
           child: Container(
-                                width: 400,
-                                padding: EdgeInsets.only(bottom: 10, top: 15),
-                                decoration: BoxDecoration(
-                    border: Border.all(color: (correctAnswer?? false)?isCorrect?Themecolor.green:Color.fromARGB(0, 90, 90, 90):Color.fromARGB(0, 90, 90, 90)),
-                    borderRadius: BorderRadius.circular(20),
-                    color: Themecolor.white
-                                ),
-                                child: Row(
-                    children: [
-                      SizedBox(
-                        width: 15,
+            width: 400,
+            padding: EdgeInsets.only(bottom: 10, top: 15),
+            decoration: BoxDecoration(
+              border: Border.all(color: Themecolor.borderColor),
+              borderRadius: BorderRadius.circular(20),
+              color: Themecolor.white,
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 15,
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 350,
+                      child: Text(
+                        "${widget.label}",
+                        textScaler: TextScaler.linear(1.1),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 350,
-                                child: Text("${label}", textScaler: TextScaler.linear(1.1),))
-                            ],
-                          ),
-                    ],
-                                ),
-                              ),
+                    )
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
   }
 }
+
 
 
 class _AnimatedCircleDialog extends StatefulWidget {
@@ -485,3 +571,4 @@ class _AnimatedCircleDialogState extends State<_AnimatedCircleDialog>
   }
   
 }
+

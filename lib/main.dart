@@ -13,8 +13,7 @@ void main() async {
   final db = WordDatabase.instance;
 
   // Initialize shared preferences
-  SharedPreferences prefs=await SharedPreferences.getInstance();
-  ConfigurationService.init();
+  await SharedPrefsHelper.init();
   // Optional: Test database initialization
   try {
     await db.database;
@@ -182,20 +181,12 @@ final word = await db.getWord(2);
                       children: [
                         OptionsWidget(db:db,),
                         RedirectToOptionsWidget(db: db,),
-                        ElevatedButton(onPressed: ()async{
-                          
-                        }, child: Text("Hello"))
+                        RedirectToPracticeWidget(db: db),
                       ],
                     ),
                     SizedBox(
                       height: 50,
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        OptionsWidget(db:db),
-                      ],
-                    )
                   ],
                 ),
               )
@@ -265,6 +256,12 @@ class RedirectToOptionsWidget extends StatelessWidget {
       children: [
         InkWell(
           onTap: (){
+            Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (context) => OptionsPage(
+      ),
+    ),
+  );
           },
           child: Container(
             height: 60,
@@ -281,9 +278,51 @@ class RedirectToOptionsWidget extends StatelessWidget {
         ),
         SizedBox(
           width: 80,
-          child: Center(child: Text("Word List Review", textAlign: TextAlign.center, textScaler: TextScaler.linear(1),)))
+          child: Center(child: Text("Options    ___", textAlign: TextAlign.center, textScaler: TextScaler.linear(1),)))
       ],
     );
   }
 }
-
+class RedirectToPracticeWidget extends StatelessWidget {
+  RedirectToPracticeWidget({
+    super.key,
+    required this.db
+  });
+  WordDatabase db;
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        InkWell(
+          onTap: (){
+            print(SharedPrefsHelper.getInt("time_interval"));
+            Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      AccountSelectionFirstStage(db:db),
+                                ),
+                              );
+        
+          },
+          child: Container(
+            height: 60,
+            width: 60,
+            child: SizedBox(
+              height: 10,
+              child: Image(image: AssetImage("assets/mag_glass_icon.png",),)),
+            decoration: BoxDecoration(
+              color: Themecolor.white,
+              borderRadius: BorderRadius.circular(100),
+              border: Border.all(color: Themecolor.borderColor)
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 80,
+          child: Center(child: Text("Word List Practice", textAlign: TextAlign.center, textScaler: TextScaler.linear(1),)))
+      ],
+    );
+  }
+}

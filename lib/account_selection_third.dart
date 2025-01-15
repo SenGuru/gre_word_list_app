@@ -105,7 +105,7 @@ class DifficultySelectorWidget extends StatelessWidget {
         ),
         InkWell(
           onTap: () {
-            Navigator.of(context).push(
+            Navigator.of(context).pushReplacement(
                                 MaterialPageRoute(
                                   builder: (context) =>
                                       AccountSelectionFourthStage(difficultyLevel:label, wordlistType:wordlistType, db:db, setNumber:setNumber),

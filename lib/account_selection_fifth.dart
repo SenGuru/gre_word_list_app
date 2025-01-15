@@ -120,6 +120,7 @@ class AccountSelectionFifthStage extends StatelessWidget {
   Navigator.of(context).push(
     MaterialPageRoute(
       builder: (context) => WordListPracticePage(
+        db: db,
         currentIndex: 0,
         wordList: wordList,
       ),
