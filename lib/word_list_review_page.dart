@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/main.dart';
+import 'package:gre_word_list_app/progress_service.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/tts.dart';
 
@@ -26,6 +27,104 @@ class WordListReviewPage extends StatefulWidget {
 
 class _WordListReviewPageState extends State<WordListReviewPage> {
   final TTSService ttsService = TTSService();
+  final TextEditingController _noteController = TextEditingController();
+  String? currentNote;
+  bool isBookmarked = false;
+  bool isLoadingNote = true;
+  bool isLoadingBookmark = true;
+  
+  @override
+  void initState() {
+    super.initState();
+    _loadWordData();
+  }
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    ttsService.stop();
+    super.dispose();
+  }
+
+  Future<void> _loadWordData() async {
+    final wordData = widget.wordList[widget.currentIndex];
+    final word = wordData["word"]!;
+    
+    setState(() {
+      isLoadingNote = true;
+      isLoadingBookmark = true;
+    });
+
+    // Load note
+    final note = await ProgressService.getWordNote(word);
+    setState(() {
+      currentNote = note;
+      _noteController.text = note ?? '';
+      isLoadingNote = false;
+    });
+
+    // Load bookmark status
+    final bookmarkStatus = await ProgressService.isWordBookmarked(word);
+    setState(() {
+      isBookmarked = bookmarkStatus;
+      isLoadingBookmark = false;
+    });
+  }
+
+  Future<void> _saveNote() async {
+    final wordData = widget.wordList[widget.currentIndex];
+    final word = wordData["word"]!;
+    final noteText = _noteController.text.trim();
+    
+    if (noteText.isEmpty) {
+      // Delete note if empty
+      await ProgressService.deleteWordNote(word);
+      setState(() {
+        currentNote = null;
+      });
+      _showMessage('Note deleted');
+    } else {
+      // Save note
+      final success = await ProgressService.saveWordNote(word, noteText);
+      if (success) {
+        setState(() {
+          currentNote = noteText;
+        });
+        _showMessage('Note saved successfully');
+      } else {
+        _showMessage('Failed to save note', isError: true);
+      }
+    }
+    Navigator.pop(context);
+  }
+
+  Future<void> _toggleBookmark() async {
+    final wordData = widget.wordList[widget.currentIndex];
+    final word = wordData["word"]!;
+    
+    final success = await ProgressService.toggleBookmark(word);
+    if (success) {
+      setState(() {
+        isBookmarked = !isBookmarked;
+      });
+      _showMessage(isBookmarked ? 'Word bookmarked!' : 'Bookmark removed');
+    } else {
+      _showMessage('Failed to update bookmark', isError: true);
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Themecolor.red : Themecolor.green,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8.r),
+        ),
+      ),
+    );
+  }
   
   @override
   Widget build(BuildContext context) {
@@ -113,7 +212,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                 
                 SizedBox(height: 16.h),
                 
-                // Settings Summary
+                // Status indicators
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
                   decoration: BoxDecoration(
@@ -126,10 +225,10 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                         child: _buildSettingInfo("Mode", "Review"),
                       ),
                       Expanded(
-                        child: _buildSettingInfo("Type", "All Words"),
+                        child: _buildSettingInfo("Notes", currentNote != null ? "✓" : "—"),
                       ),
                       Expanded(
-                        child: _buildSettingInfo("Audio", "Enabled"),
+                        child: _buildSettingInfo("Bookmark", isBookmarked ? "★" : "☆"),
                       ),
                     ],
                   ),
@@ -306,7 +405,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                   
                   SizedBox(height: 20.h),
                   
-                  // Notes Card (Optional - you can add notes functionality later)
+                  // Notes Card
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(24.w),
@@ -344,7 +443,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                             ),
                             SizedBox(width: 12.w),
                             Text(
-                              "Notes",
+                              "Personal Notes",
                               style: GoogleFonts.poppins(
                                 fontSize: 18.sp,
                                 fontWeight: FontWeight.bold,
@@ -354,13 +453,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                             Spacer(),
                             IconButton(
                               onPressed: () {
-                                // TODO: Add note editing functionality
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Note editing coming soon!'),
-                                    backgroundColor: Themecolor.orange,
-                                  ),
-                                );
+                                _showNoteEditDialog();
                               },
                               icon: Icon(
                                 Icons.edit_outlined,
@@ -378,15 +471,32 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                             color: Color(0xffF8F9FA),
                             borderRadius: BorderRadius.circular(12.r),
                           ),
-                          child: Text(
-                            "Add your personal notes and memory tricks for this word...",
-                            style: GoogleFonts.poppins(
-                              fontSize: 14.sp,
-                              color: Themecolor.greyText,
-                              fontStyle: FontStyle.italic,
-                              height: 1.5,
-                            ),
-                          ),
+                          child: isLoadingNote
+                              ? Center(
+                                  child: SizedBox(
+                                    width: 20.w,
+                                    height: 20.h,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.w,
+                                      color: Themecolor.orange,
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  currentNote?.isEmpty ?? true
+                                      ? "Tap the edit icon to add your personal notes and memory tricks for this word..."
+                                      : currentNote!,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14.sp,
+                                    color: currentNote?.isEmpty ?? true 
+                                        ? Themecolor.greyText 
+                                        : Colors.black87,
+                                    fontStyle: currentNote?.isEmpty ?? true 
+                                        ? FontStyle.italic 
+                                        : FontStyle.normal,
+                                    height: 1.5,
+                                  ),
+                                ),
                         ),
                       ],
                     ),
@@ -399,30 +509,35 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: () {
-                            // TODO: Add bookmark functionality
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Word bookmarked!'),
-                                backgroundColor: Themecolor.green,
-                              ),
-                            );
-                          },
-                          icon: Icon(
-                            Icons.bookmark_border,
-                            size: 18.sp,
-                          ),
+                          onPressed: isLoadingBookmark ? null : _toggleBookmark,
+                          icon: isLoadingBookmark
+                              ? SizedBox(
+                                  width: 18.w,
+                                  height: 18.h,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.w,
+                                    color: Themecolor.primaryColorPurple,
+                                  ),
+                                )
+                              : Icon(
+                                  isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                                  size: 18.sp,
+                                ),
                           label: Text(
-                            "Bookmark",
+                            isBookmarked ? "Bookmarked" : "Bookmark",
                             style: GoogleFonts.poppins(
                               fontSize: 14.sp,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: Themecolor.primaryColorPurple,
+                            foregroundColor: isBookmarked 
+                                ? Themecolor.green 
+                                : Themecolor.primaryColorPurple,
                             side: BorderSide(
-                              color: Themecolor.primaryColorPurple,
+                              color: isBookmarked 
+                                  ? Themecolor.green 
+                                  : Themecolor.primaryColorPurple,
                               width: 1.w,
                             ),
                             shape: RoundedRectangleBorder(
@@ -436,7 +551,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () {
-                            // TODO: Add practice this word functionality
+                            // Navigate to practice mode with just this word
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text('Practice mode coming soon!'),
@@ -497,6 +612,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                         setState(() {
                           widget.currentIndex--;
                         });
+                        _loadWordData();
                       },
                       icon: Icon(
                         Icons.arrow_back,
@@ -620,11 +736,104 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
     );
   }
 
+  void _showNoteEditDialog() {
+    _noteController.text = currentNote ?? '';
+    
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.r),
+          ),
+          title: Text(
+            'Edit Note',
+            style: GoogleFonts.poppins(
+              fontSize: 20.sp,
+              fontWeight: FontWeight.bold,
+              color: Themecolor.orange,
+            ),
+          ),
+          content: Container(
+            width: double.maxFinite,
+            child: TextField(
+              controller: _noteController,
+              maxLines: 5,
+              decoration: InputDecoration(
+                hintText: 'Add your personal notes, memory tricks, or examples...',
+                hintStyle: GoogleFonts.poppins(
+                  fontSize: 14.sp,
+                  color: Themecolor.greyText,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                  borderSide: BorderSide(color: Themecolor.borderColor),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                  borderSide: BorderSide(
+                    color: Themecolor.orange,
+                    width: 2.w,
+                  ),
+                ),
+                contentPadding: EdgeInsets.all(16.w),
+              ),
+              style: GoogleFonts.poppins(
+                fontSize: 14.sp,
+                color: Colors.black87,
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.greyText,
+                ),
+              ),
+            ),
+            if (currentNote != null && currentNote!.isNotEmpty)
+              TextButton(
+                onPressed: () {
+                  _noteController.clear();
+                  _saveNote();
+                },
+                child: Text(
+                  'Delete',
+                  style: GoogleFonts.poppins(
+                    color: Themecolor.red,
+                  ),
+                ),
+              ),
+            ElevatedButton(
+              onPressed: _saveNote,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Themecolor.orange,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8.r),
+                ),
+              ),
+              child: Text(
+                'Save',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.white,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _navigateToNextWord(BuildContext context) {
     if (widget.currentIndex + 1 < widget.wordList.length) {
       setState(() {
         widget.currentIndex++;
       });
+      _loadWordData();
     } else {
       // Show completion dialog or navigate back
       showDialog(
@@ -656,6 +865,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                   setState(() {
                     widget.currentIndex = 0; // Reset to first word
                   });
+                  _loadWordData();
                 },
                 child: Text(
                   'Review Again',

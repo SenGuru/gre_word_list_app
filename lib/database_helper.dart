@@ -22,9 +22,10 @@ class WordDatabase {
     
     return await openDatabase(
       path, 
-      version: 2, // Increased version for new tables
-      onCreate: _createProgressTables,
+      version: 3, // Updated version for notes table
+      onCreate: _createAllTables,
       onUpgrade: _onUpgrade,
+      onOpen: _onOpen, // Add this to ensure tables exist
     );
   }
 
@@ -37,8 +38,20 @@ class WordDatabase {
     }
   }
 
+  // This runs every time the database is opened
+  Future<void> _onOpen(Database db) async {
+    // Ensure all our custom tables exist
+    await _createProgressTables(db, 3);
+  }
+
+  // Create all tables (called during onCreate)
+  Future<void> _createAllTables(Database db, int version) async {
+    await _createProgressTables(db, version);
+  }
+
   // Create progress tracking tables
   Future<void> _createProgressTables(Database db, int version) async {
+    // Create user_word_progress table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS user_word_progress (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,6 +67,7 @@ class WordDatabase {
       )
     ''');
 
+    // Create user_bookmarks table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS user_bookmarks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,6 +78,7 @@ class WordDatabase {
       )
     ''');
 
+    // Create user_statistics table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS user_statistics (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,13 +93,53 @@ class WordDatabase {
         updated_at INTEGER
       )
     ''');
+
+    // Create user_word_notes table
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_word_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        word TEXT NOT NULL,
+        note TEXT NOT NULL,
+        created_at INTEGER,
+        updated_at INTEGER,
+        UNIQUE(user_id, word)
+      )
+    ''');
+
+    print("All progress tables created successfully");
   }
 
   // Handle database upgrades
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    print("Upgrading database from version $oldVersion to $newVersion");
+    
     if (oldVersion < 2) {
       await _createProgressTables(db, newVersion);
     }
+    if (oldVersion < 3) {
+      // Ensure notes table exists
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS user_word_notes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id TEXT NOT NULL,
+          word TEXT NOT NULL,
+          note TEXT NOT NULL,
+          created_at INTEGER,
+          updated_at INTEGER,
+          UNIQUE(user_id, word)
+        )
+      ''');
+      print("Notes table created in upgrade");
+    }
+  }
+
+  // Helper method to check if table exists
+  Future<bool> _tableExists(Database db, String tableName) async {
+    var result = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='$tableName'"
+    );
+    return result.isNotEmpty;
   }
 
   // ORIGINAL WORD METHODS (keeping your existing functionality)
@@ -190,11 +245,15 @@ class WordDatabase {
     return 0;
   }
 
-  // NEW PROGRESS TRACKING METHODS
+  // PROGRESS TRACKING METHODS
 
   // Get words by set with progress info
   Future<List<Map<String, dynamic>>> getWordsBySetWithProgress(int setNumber, String userId) async {
     final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
     final result = await db.rawQuery('''
       SELECT 
         w.word,
@@ -203,13 +262,15 @@ class WordDatabase {
         COALESCE(p.status, 'unseen') as status,
         COALESCE(p.attempts, 0) as attempts,
         COALESCE(p.correct_attempts, 0) as correct_attempts,
-        CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked
+        CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
+        n.note as user_note
       FROM wordlist w
       LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
       LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+      LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
       WHERE w.setnumber = ?
       ORDER BY w.word
-    ''', [userId, userId, setNumber]);
+    ''', [userId, userId, userId, setNumber]);
 
     return result.map((row) => Map<String, dynamic>.from(row)).toList();
   }
@@ -222,28 +283,31 @@ class WordDatabase {
   ) async {
     final db = await instance.database;
     
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
     String whereClause = 'w.setnumber = ?';
     List<dynamic> whereArgs = [setNumber];
 
     switch (filter.toLowerCase()) {
       case 'known':
         whereClause += ' AND p.status = ?';
-        whereArgs.addAll([userId, userId, 'mastered']);
+        whereArgs.addAll([userId, userId, userId, 'mastered']);
         break;
       case 'unknown':
         whereClause += ' AND (p.status IS NULL OR p.status = ?)';
-        whereArgs.addAll([userId, userId, 'unseen']);
+        whereArgs.addAll([userId, userId, userId, 'unseen']);
         break;
       case 'wrong':
         whereClause += ' AND p.status = ?';
-        whereArgs.addAll([userId, userId, 'incorrect']);
+        whereArgs.addAll([userId, userId, userId, 'incorrect']);
         break;
       case 'bookmarked':
         whereClause += ' AND b.word IS NOT NULL';
-        whereArgs.addAll([userId, userId]);
+        whereArgs.addAll([userId, userId, userId]);
         break;
       default: // 'all'
-        whereArgs.addAll([userId, userId]);
+        whereArgs.addAll([userId, userId, userId]);
         break;
     }
 
@@ -255,10 +319,12 @@ class WordDatabase {
         COALESCE(p.status, 'unseen') as status,
         COALESCE(p.attempts, 0) as attempts,
         COALESCE(p.correct_attempts, 0) as correct_attempts,
-        CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked
+        CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
+        n.note as user_note
       FROM wordlist w
       LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
       LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+      LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
       WHERE $whereClause
       ORDER BY w.word
     ''', whereArgs);
@@ -274,6 +340,10 @@ class WordDatabase {
     {String? newStatus}
   ) async {
     final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
     final now = DateTime.now().millisecondsSinceEpoch;
 
     // Determine status based on attempt
@@ -308,6 +378,10 @@ class WordDatabase {
   // Mark word as mastered
   Future<void> markWordAsMastered(String userId, String word) async {
     final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
     final now = DateTime.now().millisecondsSinceEpoch;
 
     await db.execute('''
@@ -339,6 +413,9 @@ class WordDatabase {
   Future<void> toggleBookmark(String userId, String word) async {
     final db = await instance.database;
     
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
     final existing = await db.query(
       'user_bookmarks',
       where: 'user_id = ? AND word = ?',
@@ -364,6 +441,10 @@ class WordDatabase {
 
   Future<bool> isWordBookmarked(String userId, String word) async {
     final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
     final result = await db.query(
       'user_bookmarks',
       where: 'user_id = ? AND word = ?',
@@ -374,6 +455,10 @@ class WordDatabase {
 
   Future<List<String>> getUserBookmarks(String userId) async {
     final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
     final result = await db.query(
       'user_bookmarks',
       columns: ['word'],
@@ -384,9 +469,127 @@ class WordDatabase {
     return result.map((row) => row['word'] as String).toList();
   }
 
+  // NOTES METHODS
+  Future<void> saveWordNote(String userId, String word, String note) async {
+    final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    await db.execute('''
+      INSERT OR REPLACE INTO user_word_notes 
+      (user_id, word, note, created_at, updated_at)
+      VALUES (
+        ?,
+        ?,
+        ?,
+        COALESCE((SELECT created_at FROM user_word_notes WHERE user_id = ? AND word = ?), ?),
+        ?
+      )
+    ''', [
+      userId, word, note,
+      userId, word, now, // for created_at lookup
+      now // updated_at
+    ]);
+    
+    print("Note saved successfully for word: $word");
+  }
+
+  Future<String?> getWordNote(String userId, String word) async {
+    final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
+    final result = await db.query(
+      'user_word_notes',
+      columns: ['note'],
+      where: 'user_id = ? AND word = ?',
+      whereArgs: [userId, word],
+    );
+    
+    if (result.isNotEmpty) {
+      return result.first['note'] as String;
+    }
+    return null;
+  }
+
+  Future<void> deleteWordNote(String userId, String word) async {
+    final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
+    await db.delete(
+      'user_word_notes',
+      where: 'user_id = ? AND word = ?',
+      whereArgs: [userId, word],
+    );
+  }
+
+  Future<Map<String, String>> getAllUserNotes(String userId) async {
+    final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
+    final result = await db.query(
+      'user_word_notes',
+      columns: ['word', 'note'],
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'updated_at DESC',
+    );
+    
+    Map<String, String> notes = {};
+    for (var row in result) {
+      notes[row['word'] as String] = row['note'] as String;
+    }
+    return notes;
+  }
+
+  // Get comprehensive word data
+  Future<Map<String, dynamic>> getWordWithAllProgress(
+    String userId, 
+    String word
+  ) async {
+    final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
+    final result = await db.rawQuery('''
+      SELECT 
+        w.word,
+        w.meanings,
+        w.setnumber,
+        COALESCE(p.status, 'unseen') as status,
+        COALESCE(p.attempts, 0) as attempts,
+        COALESCE(p.correct_attempts, 0) as correct_attempts,
+        p.last_seen,
+        CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
+        n.note as user_note
+      FROM wordlist w
+      LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+      LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+      LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
+      WHERE w.word = ?
+    ''', [userId, userId, userId, word]);
+
+    if (result.isNotEmpty) {
+      return Map<String, dynamic>.from(result.first);
+    }
+    return {};
+  }
+
   // Statistics methods
   Future<Map<String, dynamic>> getUserStatistics(String userId) async {
     final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
     
     // Get or create user statistics
     var result = await db.query(
@@ -458,6 +661,9 @@ class WordDatabase {
   Future<Map<String, int>> getSetProgressCounts(int setNumber, String userId) async {
     final db = await instance.database;
     
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
+    
     final result = await db.rawQuery('''
       SELECT 
         COUNT(*) as total,
@@ -482,13 +688,17 @@ class WordDatabase {
     };
   }
 
-  // Reset user progress
+  // Reset user progress including notes
   Future<void> resetUserProgress(String userId) async {
     final db = await instance.database;
+    
+    // Ensure tables exist
+    await _createProgressTables(db, 3);
     
     await db.delete('user_word_progress', where: 'user_id = ?', whereArgs: [userId]);
     await db.delete('user_bookmarks', where: 'user_id = ?', whereArgs: [userId]);
     await db.delete('user_statistics', where: 'user_id = ?', whereArgs: [userId]);
+    await db.delete('user_word_notes', where: 'user_id = ?', whereArgs: [userId]);
   }
 
   Future close() async {

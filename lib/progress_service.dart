@@ -155,7 +155,71 @@ class ProgressService {
     }
   }
 
-  // Reset all user progress
+  // NOTES METHODS
+  static Future<bool> saveWordNote(String word, String note) async {
+    try {
+      final userId = await _getCurrentUserId();
+      if (userId == null) return false;
+
+      await _db.saveWordNote(userId, word, note.trim());
+      return true;
+    } catch (e) {
+      print('Error saving word note: $e');
+      return false;
+    }
+  }
+
+  static Future<String?> getWordNote(String word) async {
+    try {
+      final userId = await _getCurrentUserId();
+      if (userId == null) return null;
+
+      return await _db.getWordNote(userId, word);
+    } catch (e) {
+      print('Error getting word note: $e');
+      return null;
+    }
+  }
+
+  static Future<bool> deleteWordNote(String word) async {
+    try {
+      final userId = await _getCurrentUserId();
+      if (userId == null) return false;
+
+      await _db.deleteWordNote(userId, word);
+      return true;
+    } catch (e) {
+      print('Error deleting word note: $e');
+      return false;
+    }
+  }
+
+  static Future<Map<String, String>> getAllUserNotes() async {
+    try {
+      final userId = await _getCurrentUserId();
+      if (userId == null) return {};
+
+      return await _db.getAllUserNotes(userId);
+    } catch (e) {
+      print('Error getting all user notes: $e');
+      return {};
+    }
+  }
+
+  // Get comprehensive word data including progress, bookmarks, and notes
+  static Future<Map<String, dynamic>> getWordWithAllProgress(String word) async {
+    try {
+      final userId = await _getCurrentUserId();
+      if (userId == null) return {};
+
+      return await _db.getWordWithAllProgress(userId, word);
+    } catch (e) {
+      print('Error getting word with all progress: $e');
+      return {};
+    }
+  }
+
+  // Reset all user progress including notes
   static Future<bool> resetUserProgress() async {
     try {
       final userId = await _getCurrentUserId();
@@ -221,7 +285,7 @@ class ProgressService {
     }
   }
 
-  // Export user progress data
+  // Export user progress data with notes
   static Future<Map<String, dynamic>> exportUserData() async {
     try {
       final userId = await _getCurrentUserId();
@@ -229,6 +293,7 @@ class ProgressService {
 
       final stats = await getUserStatistics();
       final bookmarks = await getUserBookmarks();
+      final notes = await getAllUserNotes();
       
       // Get all user progress
       final db = await _db.database;
@@ -243,6 +308,7 @@ class ProgressService {
         'export_date': DateTime.now().toIso8601String(),
         'statistics': stats,
         'bookmarks': bookmarks,
+        'notes': notes,
         'progress_data': progressData,
       };
     } catch (e) {

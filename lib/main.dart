@@ -5,7 +5,10 @@ import 'package:gre_word_list_app/OptionsPage.dart';
 import 'package:gre_word_list_app/SharedPrefs.dart';
 import 'package:gre_word_list_app/account_selection_first.dart';
 import 'package:gre_word_list_app/account_selection_second.dart';
+import 'package:gre_word_list_app/bookmarks_page.dart';
 import 'package:gre_word_list_app/database_helper.dart';
+import 'package:gre_word_list_app/notes_management_page.dart';
+import 'package:gre_word_list_app/progress_service.dart';
 import 'package:gre_word_list_app/select_set_page.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/landing_page.dart';
@@ -124,11 +127,14 @@ class MainHomePage extends StatefulWidget {
 
 class _MainHomePageState extends State<MainHomePage> {
   Map<String, dynamic>? currentUser;
+  Map<String, dynamic> userStats = {};
+  bool isLoadingStats = true;
 
   @override
   void initState() {
     super.initState();
     _loadCurrentUser();
+    _loadUserStats();
   }
 
   void _loadCurrentUser() async {
@@ -136,6 +142,16 @@ class _MainHomePageState extends State<MainHomePage> {
     if (mounted) {
       setState(() {
         currentUser = user;
+      });
+    }
+  }
+
+  void _loadUserStats() async {
+    final stats = await ProgressService.getUserStatistics();
+    if (mounted) {
+      setState(() {
+        userStats = stats;
+        isLoadingStats = false;
       });
     }
   }
@@ -214,6 +230,52 @@ class _MainHomePageState extends State<MainHomePage> {
                     ],
                   ),
                   SizedBox(height: 24.h),
+                  
+                  // Stats Summary
+                  if (!isLoadingStats)
+                    Container(
+                      padding: EdgeInsets.all(16.w),
+                      decoration: BoxDecoration(
+                        color: Themecolor.white.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(
+                          color: Themecolor.white.withOpacity(0.2),
+                          width: 1.w,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _buildStatItem(
+                              "Words Seen",
+                              "${userStats['total_words_seen'] ?? 0}",
+                            ),
+                          ),
+                          Container(
+                            width: 1.w,
+                            height: 30.h,
+                            color: Themecolor.white.withOpacity(0.3),
+                          ),
+                          Expanded(
+                            child: _buildStatItem(
+                              "Mastered",
+                              "${userStats['words_mastered'] ?? 0}",
+                            ),
+                          ),
+                          Container(
+                            width: 1.w,
+                            height: 30.h,
+                            color: Themecolor.white.withOpacity(0.3),
+                          ),
+                          Expanded(
+                            child: _buildStatItem(
+                              "Accuracy",
+                              "${_calculateAccuracy()}%",
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -432,7 +494,7 @@ class _MainHomePageState extends State<MainHomePage> {
                     
                     // Tools Section
                     Text(
-                      "Tools & Settings",
+                      "Tools & Library",
                       style: GoogleFonts.poppins(
                         fontWeight: FontWeight.bold,
                         fontSize: 20.sp,
@@ -440,6 +502,44 @@ class _MainHomePageState extends State<MainHomePage> {
                       ),
                     ),
                     SizedBox(height: 16.h),
+                    
+                    _buildToolItem(
+                      context,
+                      icon: Icons.bookmark,
+                      title: "Bookmarked Words",
+                      subtitle: "Review your saved vocabulary",
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => BookmarksPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    
+                    _buildToolItem(
+                      context,
+                      icon: Icons.note_alt,
+                      title: "My Notes",
+                      subtitle: "View and manage your personal notes",
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => NotesManagementPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    
+                    _buildToolItem(
+                      context,
+                      icon: Icons.analytics_outlined,
+                      title: "Progress Analytics",
+                      subtitle: "View detailed learning statistics",
+                      onTap: () {
+                        _showProgressDialog();
+                      },
+                    ),
                     
                     _buildToolItem(
                       context,
@@ -455,36 +555,6 @@ class _MainHomePageState extends State<MainHomePage> {
                       },
                     ),
                     
-                    _buildToolItem(
-                      context,
-                      icon: Icons.analytics_outlined,
-                      title: "Progress Analytics",
-                      subtitle: "View detailed learning statistics",
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Analytics feature coming soon!'),
-                            backgroundColor: Themecolor.primaryColorPurple,
-                          ),
-                        );
-                      },
-                    ),
-                    
-                    _buildToolItem(
-                      context,
-                      icon: Icons.bookmark_border,
-                      title: "Bookmarked Words",
-                      subtitle: "Review your saved vocabulary",
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Bookmarks feature coming soon!'),
-                            backgroundColor: Themecolor.primaryColorPurple,
-                          ),
-                        );
-                      },
-                    ),
-                    
                     SizedBox(height: 24.h),
                   ],
                 ),
@@ -494,6 +564,38 @@ class _MainHomePageState extends State<MainHomePage> {
         ),
       ),
     );
+  }
+
+  Widget _buildStatItem(String label, String value) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            color: Themecolor.white,
+            fontSize: 18.sp,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SizedBox(height: 4.h),
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            color: Themecolor.white.withOpacity(0.8),
+            fontSize: 12.sp,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _calculateAccuracy() {
+    final totalAttempts = userStats['total_attempts'] ?? 0;
+    final correctAttempts = userStats['correct_attempts'] ?? 0;
+    
+    if (totalAttempts == 0) return "0";
+    return ((correctAttempts / totalAttempts) * 100).toStringAsFixed(0);
   }
 
   Widget _buildQuickActionCard(
@@ -622,6 +724,97 @@ class _MainHomePageState extends State<MainHomePage> {
           ),
         ),
       ),
+    );
+  }
+
+  void _showProgressDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.r),
+          ),
+          title: Text(
+            'Your Progress',
+            style: GoogleFonts.poppins(
+              fontSize: 20.sp,
+              fontWeight: FontWeight.bold,
+              color: Themecolor.primaryColorPurple,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildProgressItem(
+                'Words Practiced',
+                '${userStats['total_words_seen'] ?? 0}',
+                Themecolor.primaryColorPurple,
+              ),
+              SizedBox(height: 12.h),
+              _buildProgressItem(
+                'Words Mastered',
+                '${userStats['words_mastered'] ?? 0}',
+                Themecolor.green,
+              ),
+              SizedBox(height: 12.h),
+              _buildProgressItem(
+                'Total Attempts',
+                '${userStats['total_attempts'] ?? 0}',
+                Themecolor.orange,
+              ),
+              SizedBox(height: 12.h),
+              _buildProgressItem(
+                'Accuracy Rate',
+                '${_calculateAccuracy()}%',
+                _calculateAccuracy() == "0" ? Themecolor.greyText : 
+                int.parse(_calculateAccuracy()) >= 80 ? Themecolor.green :
+                int.parse(_calculateAccuracy()) >= 60 ? Themecolor.orange : Themecolor.red,
+              ),
+            ],
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Themecolor.primaryColorPurple,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8.r),
+                ),
+              ),
+              child: Text(
+                'OK',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.white,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildProgressItem(String label, String value, Color color) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            fontSize: 14.sp,
+            color: Themecolor.greyText,
+          ),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            fontSize: 16.sp,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+      ],
     );
   }
 
@@ -853,7 +1046,5 @@ class _MainHomePageState extends State<MainHomePage> {
         );
       },
     );
-    
   }
-  
-}
+} 
