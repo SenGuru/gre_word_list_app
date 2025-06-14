@@ -1,8 +1,4 @@
-Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => AccountSelectionFirstStage(db: widget.db),
-                              ),
-                            );import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/OptionsPage.dart';
@@ -16,26 +12,22 @@ import 'package:gre_word_list_app/landing_page.dart';
 import 'package:gre_word_list_app/auth_service.dart';
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized(); // Ensures everything is loaded
+  WidgetsFlutterBinding.ensureInitialized();
   final db = WordDatabase.instance;
 
   // Initialize shared preferences
   await SharedPrefsHelper.init();
-  // Optional: Test database initialization
+  
+  // Test database initialization
   try {
     await db.database;
     print("Database initialized successfully!");
   } catch (e) {
     print("Error initializing database: $e");
   }
-  final a = await db.database;
-  print(await a);
-
-  // Save a value to shared preferences
 
   runApp(MyApp(db: db));
 }
-
 
 class MyApp extends StatelessWidget {
   final WordDatabase db;
@@ -57,10 +49,67 @@ class MyApp extends StatelessWidget {
             ),
           ),
           title: 'GRE Word Master',
-          home: LandingPage(), // Start with landing page
+          home: FutureBuilder<bool>(
+            future: _checkAuthStatus(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return _buildLoadingScreen();
+              }
+              
+              if (snapshot.data == true) {
+                return MainHomePage(db: db);
+              } else {
+                return LandingPage();
+              }
+            },
+          ),
           debugShowCheckedModeBanner: false,
         );
       },
+    );
+  }
+
+  Future<bool> _checkAuthStatus() async {
+    // Check if user is logged in
+    return AuthService.isLoggedIn();
+  }
+
+  Widget _buildLoadingScreen() {
+    return Scaffold(
+      backgroundColor: Themecolor.primaryColorPurple,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 120.w,
+              height: 120.h,
+              decoration: BoxDecoration(
+                color: Themecolor.white,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.school,
+                size: 60.sp,
+                color: Themecolor.primaryColorPurple,
+              ),
+            ),
+            SizedBox(height: 24.h),
+            Text(
+              'GRE Word Master',
+              style: GoogleFonts.poppins(
+                fontSize: 24.sp,
+                fontWeight: FontWeight.bold,
+                color: Themecolor.white,
+              ),
+            ),
+            SizedBox(height: 16.h),
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(Themecolor.white),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -131,7 +180,7 @@ class _MainHomePageState extends State<MainHomePage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Hello, Guru",
+                              "Hello, ${currentUser?['name']?.split(' ').first ?? 'User'}",
                               style: GoogleFonts.poppins(
                                 color: Themecolor.white,
                                 fontWeight: FontWeight.bold,
@@ -150,13 +199,16 @@ class _MainHomePageState extends State<MainHomePage> {
                           ],
                         ),
                       ),
-                      CircleAvatar(
-                        radius: 22.r,
-                        backgroundColor: Themecolor.white,
-                        child: Icon(
-                          Icons.notifications_outlined,
-                          size: 24.sp,
-                          color: Themecolor.primaryColorPurple,
+                      GestureDetector(
+                        onTap: _showProfileMenu,
+                        child: CircleAvatar(
+                          radius: 22.r,
+                          backgroundColor: Themecolor.white,
+                          child: Icon(
+                            Icons.person,
+                            size: 24.sp,
+                            color: Themecolor.primaryColorPurple,
+                          ),
                         ),
                       ),
                     ],
@@ -173,85 +225,9 @@ class _MainHomePageState extends State<MainHomePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-              // Header Section
-              Container(
-                padding: EdgeInsets.all(24.w),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Themecolor.primaryColorPurple,
-                      Themecolor.primaryColorPurpleSwatch,
-                    ],
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    SizedBox(height: 20.h),
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 35.r,
-                          backgroundColor: Themecolor.white,
-                          child: Icon(
-                            Icons.person,
-                            size: 35.sp,
-                            color: Themecolor.primaryColorPurple,
-                          ),
-                        ),
-                        SizedBox(width: 16.w),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "Hello, ${currentUser?['name']?.split(' ').first ?? 'User'}",
-                                style: GoogleFonts.poppins(
-                                  color: Themecolor.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 24.sp,
-                                ),
-                              ),
-                              SizedBox(height: 4.h),
-                              Text(
-                                "Ready to master new words?",
-                                style: GoogleFonts.poppins(
-                                  color: Themecolor.white.withOpacity(0.9),
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 14.sp,
-                                ),
-                              )
-                            ],
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: _showProfileMenu,
-                          child: CircleAvatar(
-                            radius: 22.r,
-                            backgroundColor: Themecolor.white,
-                            child: Icon(
-                              Icons.person,
-                              size: 24.sp,
-                              color: Themecolor.primaryColorPurple,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                     SizedBox(height: 24.h),
-                  ],
-                ),
-              ),
-              
-              SizedBox(height: 24.h),
-              
-              // Quick Actions Section
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    
+                    // Quick Actions Section
                     Text(
                       "Quick Actions",
                       style: GoogleFonts.poppins(
@@ -274,7 +250,7 @@ class _MainHomePageState extends State<MainHomePage> {
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (context) => AccountSelectionFirstStage(db: db),
+                                  builder: (context) => AccountSelectionFirstStage(db: widget.db),
                                 ),
                               );
                             },
@@ -291,7 +267,7 @@ class _MainHomePageState extends State<MainHomePage> {
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (context) => SelectSetPage(db: db),
+                                  builder: (context) => SelectSetPage(db: widget.db),
                                 ),
                               );
                             },
@@ -299,18 +275,10 @@ class _MainHomePageState extends State<MainHomePage> {
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              
-              SizedBox(height: 24.h),
-              
-              // Study Sets Section
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    
+                    SizedBox(height: 24.h),
+                    
+                    // Study Sets Section
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -326,7 +294,7 @@ class _MainHomePageState extends State<MainHomePage> {
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (context) => SelectSetPage(db: db),
+                                builder: (context) => SelectSetPage(db: widget.db),
                               ),
                             );
                           },
@@ -344,7 +312,7 @@ class _MainHomePageState extends State<MainHomePage> {
                     SizedBox(height: 12.h),
                     
                     SizedBox(
-                      height: 140.h,
+                      height: 160.h,
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
                         itemCount: 5,
@@ -370,49 +338,50 @@ class _MainHomePageState extends State<MainHomePage> {
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Row(
                                   children: [
                                     Container(
-                                      padding: EdgeInsets.all(8.w),
+                                      padding: EdgeInsets.all(6.w),
                                       decoration: BoxDecoration(
                                         color: Themecolor.primaryColorPurple.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(8.r),
+                                        borderRadius: BorderRadius.circular(6.r),
                                       ),
                                       child: Icon(
                                         Icons.book,
                                         color: Themecolor.primaryColorPurple,
-                                        size: 20.sp,
+                                        size: 16.sp,
                                       ),
                                     ),
                                     Spacer(),
                                     Text(
                                       "${index + 1}",
                                       style: GoogleFonts.poppins(
-                                        fontSize: 12.sp,
+                                        fontSize: 10.sp,
                                         color: Themecolor.greyText,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ],
                                 ),
-                                SizedBox(height: 12.h),
+                                SizedBox(height: 8.h),
                                 Text(
                                   "Set ${index + 1}",
                                   style: GoogleFonts.poppins(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 16.sp,
+                                    fontSize: 14.sp,
                                     color: Colors.black87,
                                   ),
                                 ),
                                 SizedBox(height: 4.h),
                                 FutureBuilder<int>(
-                                  future: db.getWordCountInSet(index + 1),
+                                  future: widget.db.getWordCountInSet(index + 1),
                                   builder: (context, snapshot) {
                                     return Text(
                                       "${snapshot.data ?? 0} words",
                                       style: GoogleFonts.poppins(
-                                        fontSize: 12.sp,
+                                        fontSize: 10.sp,
                                         color: Themecolor.greyText,
                                       ),
                                     );
@@ -421,7 +390,7 @@ class _MainHomePageState extends State<MainHomePage> {
                                 Spacer(),
                                 SizedBox(
                                   width: double.infinity,
-                                  height: 32.h,
+                                  height: 28.h,
                                   child: ElevatedButton(
                                     onPressed: () async {
                                       Navigator.of(context).push(
@@ -436,38 +405,32 @@ class _MainHomePageState extends State<MainHomePage> {
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Themecolor.primaryColorPurple,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8.r),
+                                        borderRadius: BorderRadius.circular(6.r),
                                       ),
                                       elevation: 0,
+                                      padding: EdgeInsets.symmetric(vertical: 4.h),
                                     ),
                                     child: Text(
                                       "Study",
                                       style: GoogleFonts.poppins(
-                                        fontSize: 12.sp,
+                                        fontSize: 10.sp,
                                         fontWeight: FontWeight.w600,
                                         color: Themecolor.white,
                                       ),
                                     ),
                                   ),
                                 ),
+                                SizedBox(height: 4.h),
                               ],
                             ),
                           );
                         },
                       ),
                     ),
-                  ],
-                ),
-              ),
-              
-              SizedBox(height: 24.h),
-              
-              // Tools Section
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    
+                    SizedBox(height: 24.h),
+                    
+                    // Tools Section
                     Text(
                       "Tools & Settings",
                       style: GoogleFonts.poppins(
@@ -498,7 +461,12 @@ class _MainHomePageState extends State<MainHomePage> {
                       title: "Progress Analytics",
                       subtitle: "View detailed learning statistics",
                       onTap: () {
-                        // Handle analytics navigation
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Analytics feature coming soon!'),
+                            backgroundColor: Themecolor.primaryColorPurple,
+                          ),
+                        );
                       },
                     ),
                     
@@ -508,49 +476,23 @@ class _MainHomePageState extends State<MainHomePage> {
                       title: "Bookmarked Words",
                       subtitle: "Review your saved vocabulary",
                       onTap: () {
-                        // Handle bookmarks navigation
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Bookmarks feature coming soon!'),
+                            backgroundColor: Themecolor.primaryColorPurple,
+                          ),
+                        );
                       },
                     ),
+                    
+                    SizedBox(height: 24.h),
                   ],
                 ),
               ),
-              
-              SizedBox(height: 24.h),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    );
-  }
-
-  Widget _buildProgressItem(String title, String value, IconData icon) {
-    return Column(
-      children: [
-        Icon(
-          icon,
-          color: Themecolor.white,
-          size: 24.sp,
-        ),
-        SizedBox(height: 8.h),
-        Text(
-          value,
-          style: GoogleFonts.poppins(
-            color: Themecolor.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 16.sp,
-          ),
-        ),
-        SizedBox(height: 2.h),
-        Text(
-          title,
-          style: GoogleFonts.poppins(
-            color: Themecolor.white.withOpacity(0.8),
-            fontSize: 10.sp,
-            fontWeight: FontWeight.w500,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ],
     );
   }
 
@@ -680,6 +622,236 @@ class _MainHomePageState extends State<MainHomePage> {
           ),
         ),
       ),
+    );
+  }
+
+  void _showProfileMenu() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) {
+        return Container(
+          decoration: BoxDecoration(
+            color: Themecolor.white,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(20.r),
+              topRight: Radius.circular(20.r),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40.w,
+                height: 4.h,
+                margin: EdgeInsets.only(top: 12.h),
+                decoration: BoxDecoration(
+                  color: Themecolor.greyText.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(2.r),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.all(24.w),
+                child: Column(
+                  children: [
+                    // User Info
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 30.r,
+                          backgroundColor: Themecolor.primaryColorPurple.withOpacity(0.1),
+                          child: Icon(
+                            Icons.person,
+                            size: 30.sp,
+                            color: Themecolor.primaryColorPurple,
+                          ),
+                        ),
+                        SizedBox(width: 16.w),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                currentUser?['name'] ?? 'User',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 18.sp,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(height: 4.h),
+                              Text(
+                                currentUser?['email'] ?? 'user@example.com',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14.sp,
+                                  color: Themecolor.greyText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    
+                    SizedBox(height: 24.h),
+                    
+                    // Menu Items
+                    _buildProfileMenuItem(
+                      icon: Icons.person_outline,
+                      title: 'Edit Profile',
+                      onTap: () {
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Profile editing coming soon!'),
+                            backgroundColor: Themecolor.primaryColorPurple,
+                          ),
+                        );
+                      },
+                    ),
+                    
+                    _buildProfileMenuItem(
+                      icon: Icons.settings_outlined,
+                      title: 'Settings',
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => OptionsPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    
+                    _buildProfileMenuItem(
+                      icon: Icons.help_outline,
+                      title: 'Help & Support',
+                      onTap: () {
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Help center coming soon!'),
+                            backgroundColor: Themecolor.primaryColorPurple,
+                          ),
+                        );
+                      },
+                    ),
+                    
+                    SizedBox(height: 12.h),
+                    
+                    Divider(color: Themecolor.borderColor),
+                    
+                    SizedBox(height: 12.h),
+                    
+                    _buildProfileMenuItem(
+                      icon: Icons.logout,
+                      title: 'Logout',
+                      isDestructive: true,
+                      onTap: () {
+                        Navigator.pop(context);
+                        _showLogoutDialog();
+                      },
+                    ),
+                    
+                    SizedBox(height: 24.h),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildProfileMenuItem({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    bool isDestructive = false,
+  }) {
+    return ListTile(
+      leading: Icon(
+        icon,
+        color: isDestructive ? Themecolor.red : Themecolor.primaryColorPurple,
+        size: 24.sp,
+      ),
+      title: Text(
+        title,
+        style: GoogleFonts.poppins(
+          fontSize: 16.sp,
+          fontWeight: FontWeight.w500,
+          color: isDestructive ? Themecolor.red : Colors.black87,
+        ),
+      ),
+      trailing: Icon(
+        Icons.arrow_forward_ios,
+        size: 16.sp,
+        color: Themecolor.greyText,
+      ),
+      onTap: onTap,
+      contentPadding: EdgeInsets.symmetric(horizontal: 8.w),
+    );
+  }
+
+  void _showLogoutDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.r),
+          ),
+          title: Text(
+            'Logout',
+            style: GoogleFonts.poppins(
+              fontSize: 20.sp,
+              fontWeight: FontWeight.bold,
+              color: Themecolor.red,
+            ),
+          ),
+          content: Text(
+            'Are you sure you want to logout?',
+            style: GoogleFonts.poppins(
+              fontSize: 14.sp,
+              color: Themecolor.greyText,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.greyText,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                await AuthService.logout();
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (context) => MyApp(db: widget.db),
+                  ),
+                  (route) => false,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Themecolor.red,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8.r),
+                ),
+              ),
+              child: Text(
+                'Logout',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.white,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
