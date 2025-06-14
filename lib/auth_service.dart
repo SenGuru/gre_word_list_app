@@ -24,6 +24,39 @@ class AuthService {
   static bool isLoggedIn() {
     return SharedPrefsHelper.getBool(_isLoggedInKey, defaultValue: false);
   }
+  // Add this method to your auth_service.dart file
+
+// Check if user needs onboarding (new user who hasn't completed it)
+// Add this to your auth_service.dart file - complete method
+
+
+// Add this method to your AuthService class
+static Future<bool> needsOnboarding() async {
+  if (!isLoggedIn()) return false;
+  
+  final user = await getCurrentUser();
+  if (user == null) return false;
+  
+  // Check if onboarding was completed
+  final onboardingCompleted = SharedPrefsHelper.getBool('onboarding_completed', defaultValue: false);
+  
+  // Check if this is a newly registered user (created within last 5 minutes)
+  final userCreatedAt = user['createdAt'] as String?;
+  if (userCreatedAt != null) {
+    try {
+      final createdDate = DateTime.parse(userCreatedAt);
+      final now = DateTime.now();
+      final isNewUser = now.difference(createdDate).inMinutes < 5;
+      
+      return isNewUser && !onboardingCompleted;
+    } catch (e) {
+      // If date parsing fails, check only onboarding completion
+      return !onboardingCompleted;
+    }
+  }
+  
+  return !onboardingCompleted;
+}
 
   // Get current user
   static Future<Map<String, dynamic>?> getCurrentUser() async {

@@ -39,6 +39,8 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
   
   // Store the options to prevent regeneration
   List<Map<String, String>> currentOptions = [];
+  int remainingTime = 0; // Add timer countdown
+  Timer? countdownTimer; // Add countdown timer
 
   @override
   void initState() {
@@ -71,23 +73,48 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
 
   void _startAutoMoveTimer() {
     autoMoveTimer?.cancel();
+    countdownTimer?.cancel();
+    
     if (isAutoMoveOn && !isAnswered) {
+      remainingTime = timeInterval;
+      
+      // Start countdown timer
+      countdownTimer = Timer.periodic(Duration(seconds: 1), (timer) {
+        if (mounted && !isAnswered) {
+          setState(() {
+            remainingTime--;
+          });
+          
+          if (remainingTime <= 0) {
+            timer.cancel();
+            _handleSkip(context, widget.currentIndex);
+          }
+        } else {
+          timer.cancel();
+        }
+      });
+      
+      // Main auto move timer (backup)
       autoMoveTimer = Timer(Duration(seconds: timeInterval), () {
         if (mounted && !isAnswered) {
           _handleSkip(context, widget.currentIndex);
         }
       });
+    } else {
+      remainingTime = 0;
     }
   }
 
   void _resetAutoMoveTimer() {
     autoMoveTimer?.cancel();
+    countdownTimer?.cancel();
     _startAutoMoveTimer();
   }
 
   @override
   void dispose() {
     autoMoveTimer?.cancel();
+    countdownTimer?.cancel();
     ttsService.stop();
     super.dispose();
   }
@@ -169,6 +196,7 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                   
                   // Settings Summary
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Expanded(
                         child: _buildSettingInfo("Audio", isSpellOut ? "ON" : "OFF"),
@@ -177,7 +205,7 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                         child: _buildSettingInfo("Auto Move", isAutoMoveOn ? "ON" : "OFF"),
                       ),
                       Expanded(
-                        child: _buildSettingInfo("Timer", "${timeInterval}s"),
+                        child: _buildSettingInfo("Timer", _getTimerDisplay()),
                       ),
                     ],
                   ),
@@ -191,6 +219,7 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                 padding: EdgeInsets.all(24.w),
                 child: Column(
                   children: [
+                    SizedBox(height: 20.h),
                     
                     // Word Display Card
                     Container(
@@ -267,6 +296,41 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                       ),
                     ),
                     
+                    SizedBox(height: 24.h),
+                    
+                    // Instructions
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(16.w),
+                      decoration: BoxDecoration(
+                        color: Themecolor.orange.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(
+                          color: Themecolor.orange.withOpacity(0.3),
+                          width: 1.w,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            color: Themecolor.orange,
+                            size: 20.sp,
+                          ),
+                          SizedBox(width: 12.w),
+                          Expanded(
+                            child: Text(
+                              "Select the correct meaning for the word above",
+                              style: GoogleFonts.poppins(
+                                fontSize: 14.sp,
+                                color: Themecolor.orange,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     
                     SizedBox(height: 20.h),
                     
@@ -398,7 +462,8 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
 
   Widget _buildSettingInfo(String label, String value) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
           label,
@@ -407,6 +472,7 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
             fontSize: 10.sp,
             fontWeight: FontWeight.w500,
           ),
+          textAlign: TextAlign.center,
         ),
         SizedBox(height: 4.h),
         Text(
@@ -416,9 +482,22 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
             fontSize: 12.sp,
             fontWeight: FontWeight.w600,
           ),
+          textAlign: TextAlign.center,
         ),
       ],
     );
+  }
+
+  String _getTimerDisplay() {
+    if (!isAutoMoveOn) {
+      return "OFF";
+    } else if (isAnswered) {
+      return "${timeInterval}s";
+    } else if (remainingTime > 0) {
+      return "${remainingTime}s";
+    } else {
+      return "${timeInterval}s";
+    }
   }
 
   void _showExitDialog(BuildContext context) {
@@ -584,8 +663,9 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
   }
 
   void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, String? meanings) async {
-    // Cancel auto move timer
+    // Cancel auto move timer and countdown
     autoMoveTimer?.cancel();
+    countdownTimer?.cancel();
     
     setState(() {
       isAnswered = true;
@@ -634,6 +714,7 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
 
   void _handleSkip(BuildContext context, int currentIndex) async {
     autoMoveTimer?.cancel();
+    countdownTimer?.cancel();
     setState(() {
       isAnswered = true;
     });

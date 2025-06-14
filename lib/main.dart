@@ -8,6 +8,7 @@ import 'package:gre_word_list_app/account_selection_second.dart';
 import 'package:gre_word_list_app/bookmarks_page.dart';
 import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/notes_management_page.dart';
+import 'package:gre_word_list_app/onboarding_flow.dart';
 import 'package:gre_word_list_app/progress_service.dart';
 import 'package:gre_word_list_app/select_set_page.dart';
 import 'package:gre_word_list_app/themecolor.dart';
@@ -52,17 +53,23 @@ class MyApp extends StatelessWidget {
             ),
           ),
           title: 'GRE Word Master',
-          home: FutureBuilder<bool>(
-            future: _checkAuthStatus(),
+          home: FutureBuilder<Map<String, dynamic>>(
+            future: _checkAppState(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return _buildLoadingScreen();
               }
               
-              if (snapshot.data == true) {
-                return MainHomePage(db: db);
-              } else {
+              final appState = snapshot.data ?? {};
+              final isLoggedIn = appState['isLoggedIn'] ?? false;
+              final needsOnboarding = appState['needsOnboarding'] ?? false;
+              
+              if (!isLoggedIn) {
                 return LandingPage();
+              } else if (needsOnboarding) {
+                return OnboardingFlow(db: db);
+              } else {
+                return MainHomePage(db: db);
               }
             },
           ),
@@ -72,9 +79,18 @@ class MyApp extends StatelessWidget {
     );
   }
 
-  Future<bool> _checkAuthStatus() async {
-    // Check if user is logged in
-    return AuthService.isLoggedIn();
+  Future<Map<String, dynamic>> _checkAppState() async {
+    final isLoggedIn = AuthService.isLoggedIn();
+    bool needsOnboarding = false;
+    
+    if (isLoggedIn) {
+      needsOnboarding = await AuthService.needsOnboarding();
+    }
+    
+    return {
+      'isLoggedIn': isLoggedIn,
+      'needsOnboarding': needsOnboarding,
+    };
   }
 
   Widget _buildLoadingScreen() {
@@ -159,129 +175,141 @@ class _MainHomePageState extends State<MainHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Themecolor.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Fixed Header Section
-            Container(
-              padding: EdgeInsets.all(24.w),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Themecolor.primaryColorPurple,
-                    Themecolor.primaryColorPurpleSwatch,
-                  ],
-                ),
-              ),
-              child: Column(
-                children: [
-                  SizedBox(height: 20.h),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 35.r,
-                        backgroundColor: Themecolor.white,
-                        child: Icon(
-                          Icons.person,
-                          size: 35.sp,
-                          color: Themecolor.primaryColorPurple,
-                        ),
-                      ),
-                      SizedBox(width: 16.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Hello, ${currentUser?['name']?.split(' ').first ?? 'User'}",
-                              style: GoogleFonts.poppins(
-                                color: Themecolor.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 24.sp,
-                              ),
-                            ),
-                            SizedBox(height: 4.h),
-                            Text(
-                              "Ready to master new words?",
-                              style: GoogleFonts.poppins(
-                                color: Themecolor.white.withOpacity(0.9),
-                                fontWeight: FontWeight.w500,
-                                fontSize: 14.sp,
-                              ),
-                            )
-                          ],
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: _showProfileMenu,
-                        child: CircleAvatar(
-                          radius: 22.r,
-                          backgroundColor: Themecolor.white,
-                          child: Icon(
-                            Icons.person,
-                            size: 24.sp,
-                            color: Themecolor.primaryColorPurple,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24.h),
-                  
-                  // Stats Summary
-                  if (!isLoadingStats)
-                    Container(
-                      padding: EdgeInsets.all(16.w),
-                      decoration: BoxDecoration(
-                        color: Themecolor.white.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(
-                          color: Themecolor.white.withOpacity(0.2),
-                          width: 1.w,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _buildStatItem(
-                              "Words Seen",
-                              "${userStats['total_words_seen'] ?? 0}",
-                            ),
-                          ),
-                          Container(
-                            width: 1.w,
-                            height: 30.h,
-                            color: Themecolor.white.withOpacity(0.3),
-                          ),
-                          Expanded(
-                            child: _buildStatItem(
-                              "Mastered",
-                              "${userStats['words_mastered'] ?? 0}",
-                            ),
-                          ),
-                          Container(
-                            width: 1.w,
-                            height: 30.h,
-                            color: Themecolor.white.withOpacity(0.3),
-                          ),
-                          Expanded(
-                            child: _buildStatItem(
-                              "Accuracy",
-                              "${_calculateAccuracy()}%",
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+      backgroundColor: Themecolor.primaryColorPurple,
+      body: Column(
+        children: [
+          // Fixed Header Section - Fill top area
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.only(
+              left: 24.w,
+              right: 24.w,
+              top: MediaQuery.of(context).padding.top + 20.h,
+              bottom: 24.h,
+            ),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Themecolor.primaryColorPurple,
+                  Themecolor.primaryColorPurpleSwatch,
                 ],
               ),
             ),
-            
-            // Scrollable Content
-            Expanded(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 35.r,
+                      backgroundColor: Themecolor.white,
+                      child: Icon(
+                        Icons.person,
+                        size: 35.sp,
+                        color: Themecolor.primaryColorPurple,
+                      ),
+                    ),
+                    SizedBox(width: 16.w),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Hello, ${currentUser?['name']?.split(' ').first ?? 'User'}",
+                            style: GoogleFonts.poppins(
+                              color: Themecolor.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 24.sp,
+                            ),
+                          ),
+                          SizedBox(height: 4.h),
+                          Text(
+                            "Ready to master new words?",
+                            style: GoogleFonts.poppins(
+                              color: Themecolor.white.withOpacity(0.9),
+                              fontWeight: FontWeight.w500,
+                              fontSize: 14.sp,
+                            ),
+                          )
+                        ],
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: _showProfileMenu,
+                      child: CircleAvatar(
+                        radius: 22.r,
+                        backgroundColor: Themecolor.white,
+                        child: Icon(
+                          Icons.person,
+                          size: 24.sp,
+                          color: Themecolor.primaryColorPurple,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 24.h),
+                
+                // Stats Summary
+                if (!isLoadingStats)
+                  Container(
+                    padding: EdgeInsets.all(16.w),
+                    decoration: BoxDecoration(
+                      color: Themecolor.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12.r),
+                      border: Border.all(
+                        color: Themecolor.white.withOpacity(0.2),
+                        width: 1.w,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _buildStatItem(
+                            "Words Seen",
+                            "${userStats['total_words_seen'] ?? 0}",
+                          ),
+                        ),
+                        Container(
+                          width: 1.w,
+                          height: 30.h,
+                          color: Themecolor.white.withOpacity(0.3),
+                        ),
+                        Expanded(
+                          child: _buildStatItem(
+                            "Mastered",
+                            "${userStats['words_mastered'] ?? 0}",
+                          ),
+                        ),
+                        Container(
+                          width: 1.w,
+                          height: 30.h,
+                          color: Themecolor.white.withOpacity(0.3),
+                        ),
+                        Expanded(
+                          child: _buildStatItem(
+                            "Accuracy",
+                            "${_calculateAccuracy()}%",
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          
+          // Scrollable Content with rounded top
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Themecolor.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(24.r),
+                  topRight: Radius.circular(24.r),
+                ),
+              ),
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(horizontal: 24.w),
                 child: Column(
@@ -560,8 +588,8 @@ class _MainHomePageState extends State<MainHomePage> {
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1047,4 +1075,4 @@ class _MainHomePageState extends State<MainHomePage> {
       },
     );
   }
-} 
+}
