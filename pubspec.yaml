@@ -42,6 +42,7 @@ dependencies:
   rflutter_alert: ^2.0.7
   text_to_speech: ^0.2.3
   shared_preferences: ^2.0.15  # Add this line
+  flutter_screenutil: ^5.9.3
 
 dev_dependencies:
   flutter_test:

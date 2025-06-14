@@ -1,21 +1,21 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/SharedPrefs.dart';
 import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/main.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/tts.dart';
-import 'package:gre_word_list_app/word_list_review_page.dart';
 import 'package:lottie/lottie.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 
 class WordListPracticePage extends StatefulWidget {
   WordDatabase db;
   int currentIndex;
   final List<Map<String, String>> wordList;
   bool? correctAnswer;
+  
   WordListPracticePage({
     super.key,
     required this.db,
@@ -31,12 +31,14 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
   final TTSService ttsService = TTSService();
   bool spellOutEnabled = false;
   Timer? inactivityTimer;
-  int timeInterval = 10; // Default value, overridden by SharedPrefsHelper
-     @override
+  int timeInterval = 10;
+
+  @override
   void initState() {
     super.initState();
-    _speakWordIfEnabled(); // Automatically speak the word if the preference is enabled
+    _speakWordIfEnabled();
   }
+
   bool getSpellOutPreference(){
     return SharedPrefsHelper.getBool("spell_out");
   }
@@ -47,9 +49,12 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
       ttsService.speak("${wordData["word"]}");
     }
   }
+
   void _resetInactivityTimer() {
     inactivityTimer?.cancel();
   }
+
+  @override
   void dispose() {
     inactivityTimer?.cancel();
     super.dispose();
@@ -59,328 +64,449 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
   Widget build(BuildContext context) {
     final wordData = widget.wordList[widget.currentIndex];
     final options = _generateRandomOptions(widget.wordList, wordData);
+    
     return Scaffold(
+      backgroundColor: Themecolor.white,
       appBar: AppBar(
-        iconTheme: IconThemeData(
-          color: Themecolor.white
-        ),
-        toolbarHeight: 40,
         backgroundColor: Themecolor.primaryColorPurple,
+        elevation: 0,
         automaticallyImplyLeading: false,
-        title: Text("Word List Review", style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold), 
-        )
-      ),
-        body: Container(
-          height: 1000,
-          color: Themecolor.white,
-          child: Column(
-            children: [
-              Container(
-                height: 200,
-                width: 440,
-                color: Themecolor.primaryColorPurple,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 20,
-                    ),
-                    InkWell(
-                      onTap: (){
-                        print("hello");
-                      },
-                      child: Container(
-                                  alignment: Alignment.center,
-                                  height: 100,
-                                  width: 350,
-                                  decoration: BoxDecoration(
-                                    color: Themecolor.primaryColorPurpleSwatch,
-                                    border: Border.all(color: Themecolor.primaryColorPurpleSwatch),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text("Word No", style: TextStyle(color: Themecolor.white),textScaler: TextScaler.linear(1.1),),
-                          SizedBox(
-                            height: 5,
-                          ),
-                          Text("${widget.currentIndex+1} of 100", textScaler: TextScaler.linear(1.4),style: TextStyle(fontWeight: FontWeight.bold, color: Themecolor.white),)
-                        ],
-                      ),
-                      SizedBox(
-                        width: 50,
-                      ),
-                      SizedBox(
-                        height: 75,
-                        child: VerticalDivider()
-                        ),
-                        SizedBox(
-                        width: 50,
-                      ),
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text("Word Type", style: TextStyle(color: Themecolor.white),textScaler: TextScaler.linear(1.1),),
-                          SizedBox(
-                            height: 5,
-                          ),
-                          Text("Noun", textScaler: TextScaler.linear(1.4),style: TextStyle(fontWeight: FontWeight.bold, color: Themecolor.white),)
-                        ],
-                      ),
-                                        ],
-                                      ),
-                            ),
-                    ),
-          SizedBox(
-            height: 10,
+        title: Text(
+          "Word Practice",
+          style: GoogleFonts.poppins(
+            color: Themecolor.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 18.sp,
           ),
-          Row(
-            children: [
-              SizedBox(
-                width: 20,
-              ),
-              SizedBox(
-                width: 120,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("No of times to Dictate", textScaler: TextScaler.linear(0.7),style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold),),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    Text("1 Time(s)", style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold), textScaler: TextScaler.linear(0.9),)
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header Section
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(24.w),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Themecolor.primaryColorPurple,
+                    Themecolor.primaryColorPurpleSwatch,
                   ],
                 ),
               ),
-              SizedBox(
-                width: 10,
-              ),
-              SizedBox(
-                width: 150,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("Interval Between Each Word", textScaler: TextScaler.linear(0.7),style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold),),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    Text("5 Sec(s)", textAlign: TextAlign.start, style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold), textScaler: TextScaler.linear(0.9),)
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 10,
-              ),
-              SizedBox(
-                width: 120,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("Navigation Type", textScaler: TextScaler.linear(0.7),style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold),),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    Text("All", textAlign: TextAlign.start, style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold), textScaler: TextScaler.linear(0.9),)
-                  ],
-                ),
-              ),
-            ],
-          )
-                  ],
-                ),
-              ),
-              SizedBox(
-                height: 500,
-                child: Column(
-                  children: [
-                    SizedBox(
-                      height: 10,
-                    ),
-                    Container(
-                                height: 100,
-                                width: 400,
-                                decoration: BoxDecoration(
-                    border: Border.all(color: Color.fromARGB(255, 204, 204, 204)),
-                    borderRadius: BorderRadius.circular(20),
-                    color: Color(0xffF8F9FA)
-                                ),
-                                child: Row(
-                    children: [
-                      SizedBox(
-                        width: 15,
+              child: Column(
+                children: [
+                  // Progress Info
+                  Container(
+                    padding: EdgeInsets.all(16.w),
+                    decoration: BoxDecoration(
+                      color: Themecolor.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12.r),
+                      border: Border.all(
+                        color: Themecolor.white.withOpacity(0.2),
+                        width: 1.w,
                       ),
-                      Row(
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text("Word", textScaler: TextScaler.linear(1.3),style: TextStyle(fontWeight: FontWeight.bold),textAlign: TextAlign.start,),
-                                  SizedBox(
-                                    height: 10,
-                                  ),
-                                  Text("${wordData["word"]}", textScaler: TextScaler.linear(1.1),)
-                                ],
-                              ),
-                              SizedBox(
-                                width: 130,
-                              ),
-                              !spellOutEnabled?Container():Container(),
-                              !spellOutEnabled?                            TextButton(onPressed: (){
-                          ttsService.speak("${wordData["word"]}");
-                        }, child: Text("Spell it out", style: TextStyle(color: Themecolor.primaryColorPurple),),):Container()
-                        ],
-                      ),
-                    ],
-                                ),
-                              ),
-                              SizedBox(
-                      height: 10,
                     ),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
+                    child: Row(
                       children: [
-                        SizedBox(
-                          width: 25,
+                        Expanded(
+                          child: _buildProgressInfo(
+                            "Word",
+                            "${widget.currentIndex + 1} of ${widget.wordList.length}",
+                          ),
                         ),
-                        Text("Select any one:", style: TextStyle(color: Themecolor.greyText),),
+                        Container(
+                          width: 1.w,
+                          height: 40.h,
+                          color: Themecolor.white.withOpacity(0.3),
+                        ),
+                        Expanded(
+                          child: _buildProgressInfo(
+                            "Type",
+                            "Vocabulary",
+                          ),
+                        ),
                       ],
                     ),
-                    SizedBox(
-                      width: 400,
-                      height: 340,
-              child: ListView.builder(
-                itemCount: options.length,
-                itemBuilder: (context, index) {
-                  return OptionsWidget(
-                    label: options[index]["meanings"]!,
-                    isCorrect: options[index]["isCorrect"] == "true",
-                    onOptionSelected: () {
-                      _handleOptionSelection(
-                        context,
-                        options[index]["isCorrect"] == "true",
-                        wordData["word"],
-                        wordData["meanings"]
-                      );
-                    },
-                  );
-                },
+                  ),
+                  
+                  SizedBox(height: 16.h),
+                  
+                  // Settings Summary
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildSettingInfo("Dictate", "1 Time(s)"),
+                      ),
+                      Expanded(
+                        child: _buildSettingInfo("Interval", "5 Sec(s)"),
+                      ),
+                      Expanded(
+                        child: _buildSettingInfo("Mode", "Practice"),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
+            
+            // Content Section
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(24.w),
+                child: Column(
+                  children: [
+                    SizedBox(height: 20.h),
                     
+                    // Word Display Card
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(24.w),
+                      decoration: BoxDecoration(
+                        color: Color(0xffF8F9FA),
+                        borderRadius: BorderRadius.circular(16.r),
+                        border: Border.all(
+                          color: Themecolor.borderColor,
+                          width: 1.w,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "Word",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14.sp,
+                                      color: Themecolor.greyText,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  SizedBox(height: 8.h),
+                                  Text(
+                                    "${wordData["word"]}",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 24.sp,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (!spellOutEnabled)
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    ttsService.speak("${wordData["word"]}");
+                                  },
+                                  icon: Icon(
+                                    Icons.volume_up,
+                                    size: 18.sp,
+                                  ),
+                                  label: Text(
+                                    "Pronounce",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12.sp,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Themecolor.primaryColorPurple,
+                                    foregroundColor: Themecolor.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8.r),
+                                    ),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 16.w,
+                                      vertical: 8.h,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    
+                    SizedBox(height: 24.h),
+                    
+                    // Instructions
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(16.w),
+                      decoration: BoxDecoration(
+                        color: Themecolor.orange.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(
+                          color: Themecolor.orange.withOpacity(0.3),
+                          width: 1.w,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            color: Themecolor.orange,
+                            size: 20.sp,
+                          ),
+                          SizedBox(width: 12.w),
+                          Expanded(
+                            child: Text(
+                              "Select the correct meaning for the word above",
+                              style: GoogleFonts.poppins(
+                                fontSize: 14.sp,
+                                color: Themecolor.orange,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    
+                    SizedBox(height: 20.h),
+                    
+                    // Options List
+                    ...options.asMap().entries.map((entry) {
+                      int index = entry.key;
+                      Map<String, String> option = entry.value;
+                      
+                      return Container(
+                        margin: EdgeInsets.only(bottom: 12.h),
+                        child: OptionsWidget(
+                          label: option["meanings"]!,
+                          isCorrect: option["isCorrect"] == "true",
+                          optionIndex: index,
+                          onOptionSelected: () {
+                            _handleOptionSelection(
+                              context,
+                              option["isCorrect"] == "true",
+                              wordData["word"],
+                              wordData["meanings"],
+                            );
+                          },
+                        ),
+                      );
+                    }).toList(),
+                    
+                    SizedBox(height: 24.h),
+                    
+                    // Skip Button
+                    TextButton.icon(
+                      onPressed: () {
+                        _handleSkip(context, widget.currentIndex);
+                      },
+                      icon: Icon(
+                        Icons.skip_next,
+                        size: 18.sp,
+                        color: Themecolor.greyText,
+                      ),
+                      label: Text(
+                        "Skip this word",
+                        style: GoogleFonts.poppins(
+                          fontSize: 14.sp,
+                          color: Themecolor.greyText,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-          SizedBox(
-            height: 10,
+            ),
+            
+            // Bottom Section
+            Container(
+              padding: EdgeInsets.all(24.w),
+              decoration: BoxDecoration(
+                color: Themecolor.white,
+                border: Border(
+                  top: BorderSide(
+                    color: Themecolor.borderColor,
+                    width: 1.w,
+                  ),
+                ),
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48.h,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    _showExitDialog(context);
+                  },
+                  icon: Icon(
+                    Icons.exit_to_app,
+                    size: 18.sp,
+                    color: Themecolor.red,
+                  ),
+                  label: Text(
+                    "Exit Practice",
+                    style: GoogleFonts.poppins(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.w600,
+                      color: Themecolor.red,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(
+                      color: Themecolor.red,
+                      width: 1.w,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressInfo(String label, String value) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            color: Themecolor.white.withOpacity(0.8),
+            fontSize: 12.sp,
+            fontWeight: FontWeight.w500,
           ),
-          Row(
-            children: [
-              TextButton(onPressed: (){
-                _handleSkip(context, widget.currentIndex);
-              }, child: Text("Skip")),
-            ],
+        ),
+        SizedBox(height: 4.h),
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            color: Themecolor.white,
+            fontSize: 16.sp,
+            fontWeight: FontWeight.bold,
           ),
-              InkWell(
-  onTap: () {
-    // Show the confirmation dialog when tapped
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettingInfo(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            color: Themecolor.white.withOpacity(0.7),
+            fontSize: 10.sp,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        SizedBox(height: 4.h),
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            color: Themecolor.white,
+            fontSize: 12.sp,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showExitDialog(BuildContext context) {
     showDialog(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: Text('Confirm Exit'),
-          content: Text('Are you sure you want to exit?'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                // If user taps 'No', close the dialog
-                Navigator.of(context).pop();
-              },
-              child: Text('No'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.r),
+          ),
+          title: Text(
+            'Exit Practice?',
+            style: GoogleFonts.poppins(
+              fontSize: 20.sp,
+              fontWeight: FontWeight.bold,
+              color: Themecolor.red,
             ),
+          ),
+          content: Text(
+            'Your progress will be saved. Are you sure you want to exit?',
+            style: GoogleFonts.poppins(
+              fontSize: 14.sp,
+              color: Themecolor.greyText,
+            ),
+          ),
+          actions: [
             TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'Continue',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.greyText,
+                ),
+              ),
+            ),
+            ElevatedButton(
               onPressed: () {
-                Navigator.of(context).pushReplacement(
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                  MyApp(db: widget.db)
-                                ),
-                              );
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (context) => MyApp(db: widget.db),
+                  ),
+                  (route) => false,
+                );
               },
-              child: Text('Yes'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Themecolor.red,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8.r),
+                ),
+              ),
+              child: Text(
+                'Exit',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.white,
+                ),
+              ),
             ),
           ],
         );
       },
     );
-  },
-  child: Expanded(
-    child: Container(
-      width: 400,
-      height: 50,
-      child: Center(
-        child: Text(
-          "Exit",
-          style: TextStyle(
-            color: Themecolor.primaryColorPurple,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          width: 2,
-          color: Themecolor.primaryColorPurple,
-        ),
-      ),
-    ),
-  ),
-),                                               
-Text("Hello world")
-
-            ],
-          ),
-        ),
-      );
   }
 
   void _handleSkip(BuildContext context, int currentIndex) {
-  if (currentIndex + 1 < widget.wordList.length) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (context) => WordListPracticePage(
-          db: widget.db,
-          currentIndex: currentIndex + 1,
-          wordList: widget.wordList,
+    if (currentIndex + 1 < widget.wordList.length) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => WordListPracticePage(
+            db: widget.db,
+            currentIndex: currentIndex + 1,
+            wordList: widget.wordList,
+          ),
         ),
-      ),
-    );
-  } else {
-    // Handle end of the word list if skipping the last word
-    Navigator.of(context).pop();
+      );
+    } else {
+      Navigator.of(context).pop();
+    }
   }
-}
 
-    List<Map<String, String>> _generateRandomOptions(
+  List<Map<String, String>> _generateRandomOptions(
       List<Map<String, String>> wordList, Map<String, String> currentWord) {
     final random = Random();
     final options = <Map<String, String>>[];
 
-    // Add the correct answer
     options.add({
       "meanings": currentWord["meanings"]!,
       "isCorrect": "true",
     });
 
-    // Add incorrect meaningss
     final incorrectOptions = wordList
         .where((word) => word["word"] != currentWord["word"])
         .toList()
@@ -393,28 +519,26 @@ Text("Hello world")
       });
     }
 
-    // Shuffle all options
     options.shuffle(random);
     return options;
   }
 
-void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, String? meanings, ) async{
-  if(!isCorrect){
-    ttsService.speak("${word} means ${meanings}");
-    await Future.delayed(Duration(seconds:2, milliseconds: 500));
-  }
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (BuildContext context) {
-      return _AnimatedCircleDialog(isCorrect: isCorrect);
-    },
-  ).then((_) {
+  void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, String? meanings) async {
+    if (!isCorrect) {
+      ttsService.speak("$word means $meanings");
+      await Future.delayed(Duration(seconds: 2, milliseconds: 500));
+    }
     
-    _navigateToNextWord(); // Navigate to the next word after the animation
-  });
-
-}
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return _AnimatedCircleDialog(isCorrect: isCorrect);
+      },
+    ).then((_) {
+      _navigateToNextWord();
+    });
+  }
 
   void _navigateToNextWord() {
     if (widget.currentIndex + 1 < widget.wordList.length) {
@@ -423,28 +547,29 @@ void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, 
         _speakWordIfEnabled();
       });
     } else {
-      // End of the word list
       Navigator.of(context).pop();
     }
   }
+
   @override
   void didUpdateWidget(covariant WordListPracticePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _speakWordIfEnabled(); // Automatically speak when a new word is displayed
+    _speakWordIfEnabled();
   }
 }
-
 
 class OptionsWidget extends StatefulWidget {
   final String label;
   final VoidCallback onOptionSelected;
   final bool isCorrect;
+  final int optionIndex;
 
   OptionsWidget({
     super.key,
     required this.label,
     required this.onOptionSelected,
     required this.isCorrect,
+    required this.optionIndex,
   });
 
   @override
@@ -462,13 +587,13 @@ class _OptionsWidgetState extends State<OptionsWidget> {
 
   @override
   void dispose() {
-    _timer?.cancel(); // Cancel the timer to avoid memory leaks
+    _timer?.cancel();
     super.dispose();
   }
 
-  void _startInactivityTimer() async{
-    _timer = Timer(Duration(seconds: await SharedPrefsHelper.getInt("time_interval")), () {
-      // Assume the user got it wrong if no interaction in 5 seconds
+  void _startInactivityTimer() async {
+    int timeInterval = SharedPrefsHelper.getInt("time_interval");
+    _timer = Timer(Duration(seconds: timeInterval), () {
       if (mounted) {
         widget.onOptionSelected();
       }
@@ -476,55 +601,70 @@ class _OptionsWidgetState extends State<OptionsWidget> {
   }
 
   void _handleUserInteraction() {
-    _timer?.cancel(); // Cancel the timer if the user interacts
-    widget.onOptionSelected(); // Execute the callback
+    _timer?.cancel();
+    widget.onOptionSelected();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SizedBox(
-          height: 15,
-        ),
-        InkWell(
-          onTap: _handleUserInteraction, // Handle user interaction
-          child: Container(
-            width: 400,
-            padding: EdgeInsets.only(bottom: 10, top: 15),
-            decoration: BoxDecoration(
-              border: Border.all(color: Themecolor.borderColor),
-              borderRadius: BorderRadius.circular(20),
-              color: Themecolor.white,
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 15,
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 350,
-                      child: Text(
-                        "${widget.label}",
-                        textScaler: TextScaler.linear(1.1),
-                      ),
-                    )
-                  ],
-                ),
-              ],
-            ),
+    return InkWell(
+      onTap: _handleUserInteraction,
+      borderRadius: BorderRadius.circular(12.r),
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(20.w),
+        decoration: BoxDecoration(
+          color: Themecolor.white,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(
+            color: Themecolor.borderColor,
+            width: 1.w,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 8.r,
+              offset: Offset(0, 2.h),
+            ),
+          ],
         ),
-      ],
+        child: Row(
+          children: [
+            Container(
+              width: 32.w,
+              height: 32.h,
+              decoration: BoxDecoration(
+                color: Themecolor.primaryColorPurple.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+              child: Center(
+                child: Text(
+                  String.fromCharCode(65 + widget.optionIndex), // A, B, C, D
+                  style: GoogleFonts.poppins(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.bold,
+                    color: Themecolor.primaryColorPurple,
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: 16.w),
+            Expanded(
+              child: Text(
+                widget.label,
+                style: GoogleFonts.poppins(
+                  fontSize: 16.sp,
+                  color: Colors.black87,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
-
-
 
 class _AnimatedCircleDialog extends StatefulWidget {
   final bool isCorrect;
@@ -544,18 +684,18 @@ class _AnimatedCircleDialogState extends State<_AnimatedCircleDialog>
     super.initState();
     Future.delayed(Duration.zero, () {
       setState(() {
-        _opacity = 1.0; // Start fade-in animation
+        _opacity = 1.0;
       });
     });
 
     Future.delayed(Duration(seconds: 2), () {
       setState(() {
-        _opacity = 0.0; // Start fade-out animation
+        _opacity = 0.0;
       });
     });
 
     Future.delayed(Duration(seconds: 1), () {
-      Navigator.of(context).pop(); // Close the dialog
+      Navigator.of(context).pop();
     });
   }
 
@@ -565,10 +705,11 @@ class _AnimatedCircleDialogState extends State<_AnimatedCircleDialog>
       child: AnimatedOpacity(
         opacity: _opacity,
         duration: Duration(milliseconds: 100),
-        child: Lottie.asset(widget.isCorrect?'assets/success_animation.json':"assets/failure_animation.json", height: 200)
+        child: Lottie.asset(
+          widget.isCorrect ? 'assets/success_animation.json' : "assets/failure_animation.json",
+          height: 200.h,
+        ),
       ),
     );
   }
-  
 }
-

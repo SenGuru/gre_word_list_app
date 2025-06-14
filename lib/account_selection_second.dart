@@ -1,130 +1,259 @@
 import 'package:flutter/material.dart';
-import 'package:gre_word_list_app/account_selection_first.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/account_selection_third.dart';
 import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/themecolor.dart';
-
 
 class AccountSelectionSecondStage extends StatelessWidget {
   AccountSelectionSecondStage({super.key, required this.db, required this.setNumber});
   WordDatabase db;
   int setNumber;
+  
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Themecolor.white,
       appBar: AppBar(
-        iconTheme: IconThemeData(
-          color: Themecolor.white
-        ),
-        toolbarHeight: 50,
+        iconTheme: IconThemeData(color: Themecolor.white),
         backgroundColor: Themecolor.primaryColorPurple,
-        title: SizedBox(
-                      width: 200,
-                      child: LinearProgressIndicator(
-                        backgroundColor: Color(0xff0848484),
-                        color: Themecolor.orange,
-                        value: 2/5,
-                        borderRadius: BorderRadius.circular(10),
-                        minHeight: 20,
-                      ),
-                    ),
-
-      ),
-        body: Container(
-          color: Themecolor.white,
-          child: Column(
-            children: [
-              Container(
-                height: 190,
-                width: 440,
-                color: Themecolor.primaryColorPurple,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 30,
-                    ),
-                    SizedBox(
-                      width: 300,
-                      child: Text("What type of account would you like to create?", textScaler: TextScaler.linear(1.5), style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold,),textAlign: TextAlign.center,)),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    SizedBox(
-                      width: 300,
-                      child: Text("You can skip if you're not sure", textScaler: TextScaler.linear(0.8), style: TextStyle(color: Themecolor.white, fontWeight: FontWeight.bold,),textAlign: TextAlign.center,)),
-                  ],
-                ),
+        elevation: 0,
+        title: Column(
+          children: [
+            Text(
+              'Word List Type',
+              style: GoogleFonts.poppins(
+                color: Themecolor.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 18.sp,
               ),
-              SizedBox(
-                height: 10,
+            ),
+            SizedBox(height: 8.h),
+            SizedBox(
+              width: 200.w,
+              child: LinearProgressIndicator(
+                backgroundColor: Colors.white.withOpacity(0.3),
+                color: Themecolor.orange,
+                value: 2/5,
+                borderRadius: BorderRadius.circular(10.r),
+                minHeight: 4.h,
               ),
-              Text("Words Selector", textScaler: TextScaler.linear(1.2),style: TextStyle(fontWeight: FontWeight.bold),),
-              SizedBox(
-                height: 5,
-              ),
-              Text("Wordlist Choice", textScaler: TextScaler.linear(0.9),),
-              SizedBox(
-                height: 500,
-                child: ListView(children: [
-                  WordListSelectorWidget(label: "All", db: db, setNumber: setNumber,),
-                  WordListSelectorWidget(label: "Known", db: db, setNumber: setNumber,),
-                  WordListSelectorWidget(label: "Unknown", db: db, setNumber: setNumber,),
-                  WordListSelectorWidget(label: "Wrong", db: db, setNumber: setNumber,),
-                  WordListSelectorWidget(label: "Bookmarked", db: db, setNumber: setNumber,),
-                ] )),
-
-            ],
-          ),
+            ),
+          ],
         ),
-      );
+        centerTitle: true,
+      ),
+      body: Column(
+        children: [
+          // Header Section
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(24.w, 32.h, 24.w, 24.h),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Themecolor.primaryColorPurple,
+                  Themecolor.primaryColorPurpleSwatch,
+                ],
+              ),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.filter_list,
+                  color: Themecolor.white,
+                  size: 48.sp,
+                ),
+                SizedBox(height: 16.h),
+                Text(
+                  "Choose Word List Type",
+                  style: GoogleFonts.poppins(
+                    color: Themecolor.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 24.sp,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 8.h),
+                Text(
+                  "Select which words you want to practice",
+                  style: GoogleFonts.poppins(
+                    color: Themecolor.white.withOpacity(0.9),
+                    fontSize: 14.sp,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+          
+          // Word List Options
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.all(16.w),
+              children: [
+                WordListSelectorWidget(
+                  label: "All",
+                  description: "Practice all words in the set",
+                  icon: Icons.library_books,
+                  db: db,
+                  setNumber: setNumber,
+                ),
+                SizedBox(height: 12.h),
+                WordListSelectorWidget(
+                  label: "Known",
+                  description: "Words you've already mastered",
+                  icon: Icons.check_circle,
+                  db: db,
+                  setNumber: setNumber,
+                ),
+                SizedBox(height: 12.h),
+                WordListSelectorWidget(
+                  label: "Unknown",
+                  description: "New words to learn",
+                  icon: Icons.help_outline,
+                  db: db,
+                  setNumber: setNumber,
+                ),
+                SizedBox(height: 12.h),
+                WordListSelectorWidget(
+                  label: "Wrong",
+                  description: "Words you've answered incorrectly",
+                  icon: Icons.error_outline,
+                  db: db,
+                  setNumber: setNumber,
+                ),
+                SizedBox(height: 12.h),
+                WordListSelectorWidget(
+                  label: "Bookmarked",
+                  description: "Your saved favorite words",
+                  icon: Icons.bookmark,
+                  db: db,
+                  setNumber: setNumber,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
-
 class WordListSelectorWidget extends StatelessWidget {
-   WordListSelectorWidget({
+  WordListSelectorWidget({
     required this.label,
+    required this.description,
+    required this.icon,
     super.key,
     required this.db,
     required this.setNumber,
   });
-  String label;
-  WordDatabase db;
-  int setNumber;
+  
+  final String label;
+  final String description;
+  final IconData icon;
+  final WordDatabase db;
+  final int setNumber;
+  
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SizedBox(
-          height: 15,
-        ),
-        InkWell(
-          onTap: () {
-            Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      AccountSelectionThirdStage(db: db, label: label, setNumber: setNumber, ),
-                                ),
-                              );
-          },
-          child: Container(
-            alignment: Alignment.center,
-            height: 60,
-            width: 400,
-            decoration: BoxDecoration(
-              border: Border.all(color: Themecolor.borderColor),
-              borderRadius: BorderRadius.circular(20),
+    return InkWell(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => AccountSelectionThirdStage(
+              db: db,
+              label: label,
+              setNumber: setNumber,
             ),
-            child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text("${label} Wordlist", textScaler: TextScaler.linear(1.2),style: TextStyle(fontWeight: FontWeight.bold),),
-                  ],
-                ),
           ),
+        );
+      },
+      borderRadius: BorderRadius.circular(16.r),
+      child: Container(
+        padding: EdgeInsets.all(20.w),
+        decoration: BoxDecoration(
+          color: Themecolor.white,
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(
+            color: Themecolor.borderColor,
+            width: 1.w,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10.r,
+              offset: Offset(0, 2.h),
+            ),
+          ],
         ),
-      ],
+        child: Row(
+          children: [
+            Container(
+              width: 50.w,
+              height: 50.h,
+              decoration: BoxDecoration(
+                color: _getColorForLabel(label).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12.r),
+              ),
+              child: Icon(
+                icon,
+                color: _getColorForLabel(label),
+                size: 24.sp,
+              ),
+            ),
+            SizedBox(width: 16.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "$label Wordlist",
+                    style: GoogleFonts.poppins(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  SizedBox(height: 4.h),
+                  Text(
+                    description,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.sp,
+                      color: Themecolor.greyText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward_ios,
+              color: Themecolor.greyText,
+              size: 16.sp,
+            ),
+          ],
+        ),
+      ),
     );
+  }
+  
+  Color _getColorForLabel(String label) {
+    switch (label.toLowerCase()) {
+      case 'all':
+        return Themecolor.primaryColorPurple;
+      case 'known':
+        return Themecolor.green;
+      case 'unknown':
+        return Themecolor.orange;
+      case 'wrong':
+        return Themecolor.red;
+      case 'bookmarked':
+        return Colors.amber;
+      default:
+        return Themecolor.primaryColorPurple;
+    }
   }
 }
