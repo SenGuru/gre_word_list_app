@@ -3,6 +3,7 @@ import 'package:flutter/services.dart'; // For number input restriction
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/SharedPrefs.dart';
+import 'package:gre_word_list_app/progress_service.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 
 class OptionsPage extends StatefulWidget {
@@ -419,68 +420,100 @@ class _OptionsPageState extends State<OptionsPage> {
     );
   }
 
-  void _showResetDialog() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.r),
+void _showResetDialog() {
+  showDialog(
+    context: context,
+    builder: (BuildContext context) {
+      return AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16.r),
+        ),
+        title: Text(
+          'Reset Progress',
+          style: GoogleFonts.poppins(
+            fontSize: 20.sp,
+            fontWeight: FontWeight.bold,
+            color: Themecolor.red,
           ),
-          title: Text(
-            'Reset Progress',
-            style: GoogleFonts.poppins(
-              fontSize: 20.sp,
-              fontWeight: FontWeight.bold,
-              color: Themecolor.red,
-            ),
+        ),
+        content: Text(
+          'This will permanently delete all your learning progress, bookmarks, and statistics. This action cannot be undone.',
+          style: GoogleFonts.poppins(
+            fontSize: 14.sp,
+            color: Themecolor.greyText,
           ),
-          content: Text(
-            'This will permanently delete all your learning progress. This action cannot be undone.',
-            style: GoogleFonts.poppins(
-              fontSize: 14.sp,
-              color: Themecolor.greyText,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(
-                'Cancel',
-                style: GoogleFonts.poppins(
-                  color: Themecolor.greyText,
-                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(
+                color: Themecolor.greyText,
               ),
             ),
-            ElevatedButton(
-              onPressed: () {
-                // Handle reset
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Progress reset successfully'),
-                    backgroundColor: Themecolor.red,
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              // Show loading
+              Navigator.pop(context);
+              
+              // Show loading dialog
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => AlertDialog(
+                  content: Row(
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(width: 20.w),
+                      Text(
+                        'Resetting progress...',
+                        style: GoogleFonts.poppins(fontSize: 14.sp),
+                      ),
+                    ],
                   ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Themecolor.red,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.r),
                 ),
-              ),
-              child: Text(
-                'Reset',
-                style: GoogleFonts.poppins(
-                  color: Themecolor.white,
+              );
+              
+              // Actually reset the progress
+              final success = await ProgressService.resetUserProgress();
+              
+              // Close loading dialog
+              Navigator.pop(context);
+              
+              // Show result
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    success 
+                        ? 'Progress reset successfully!' 
+                        : 'Failed to reset progress. Please try again.',
+                  ),
+                  backgroundColor: success ? Themecolor.green : Themecolor.red,
                 ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Themecolor.red,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8.r),
               ),
             ),
-          ],
-        );
-      },
-    );
-  }
+            child: Text(
+              'Reset',
+              style: GoogleFonts.poppins(
+                color: Themecolor.white,
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+
 
   void _showAboutDialog() {
     showDialog(
@@ -549,6 +582,89 @@ class _OptionsPageState extends State<OptionsPage> {
       },
     );
   }
+
+// Add this method for export functionality:
+void _handleExportData() async {
+  try {
+    // Show loading
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 20.w),
+            Text(
+              'Exporting data...',
+              style: GoogleFonts.poppins(fontSize: 14.sp),
+            ),
+          ],
+        ),
+      ),
+    );
+    
+    // Export data
+    final exportData = await ProgressService.exportUserData();
+    
+    // Close loading
+    Navigator.pop(context);
+    
+    if (exportData.isNotEmpty) {
+      // In a real app, you'd save this to a file or share it
+      // For now, we'll just show a success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Data exported successfully!'),
+          backgroundColor: Themecolor.green,
+          action: SnackBarAction(
+            label: 'View',
+            textColor: Themecolor.white,
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text('Export Data'),
+                  content: SingleChildScrollView(
+                    child: Text(
+                      'Export contains:\n'
+                      '• ${exportData['statistics']?['total_words_seen'] ?? 0} words practiced\n'
+                      '• ${exportData['statistics']?['words_mastered'] ?? 0} words mastered\n'
+                      '• ${(exportData['bookmarks'] as List?)?.length ?? 0} bookmarked words\n'
+                      '• Complete progress history',
+                      style: GoogleFonts.poppins(fontSize: 12.sp),
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text('OK'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No data to export'),
+          backgroundColor: Themecolor.orange,
+        ),
+      );
+    }
+  } catch (e) {
+    Navigator.pop(context); // Close loading if still open
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Export failed. Please try again.'),
+        backgroundColor: Themecolor.red,
+      ),
+    );
+  }
+}
 
   @override
   void dispose() {

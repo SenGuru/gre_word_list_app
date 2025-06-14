@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/SharedPrefs.dart';
 import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/main.dart';
+import 'package:gre_word_list_app/progress_service.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/tts.dart';
 
@@ -24,6 +25,7 @@ class WordListPracticePage extends StatefulWidget {
 
   @override
   State<WordListPracticePage> createState() => _WordListPracticePageState();
+  
 }
 
 class _WordListPracticePageState extends State<WordListPracticePage> {
@@ -508,28 +510,6 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
     );
   }
 
-  void _handleSkip(BuildContext context, int currentIndex) {
-    autoMoveTimer?.cancel();
-    setState(() {
-      isAnswered = true;
-    });
-    
-    Future.delayed(Duration(milliseconds: 500), () {
-      if (currentIndex + 1 < widget.wordList.length) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) => WordListPracticePage(
-              db: widget.db,
-              currentIndex: currentIndex + 1,
-              wordList: widget.wordList,
-            ),
-          ),
-        );
-      } else {
-        _showCompletionDialog();
-      }
-    });
-  }
 
   List<Map<String, String>> _generateRandomOptions(
       List<Map<String, String>> wordList, Map<String, String> currentWord) {
@@ -557,42 +537,6 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
     return options;
   }
 
-  void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, String? meanings) async {
-    // Cancel auto move timer
-    autoMoveTimer?.cancel();
-    
-    setState(() {
-      isAnswered = true;
-      selectedAnswer = isCorrect;
-    });
-
-    // Play TTS for incorrect answers
-    if (!isCorrect) {
-      try {
-        await ttsService.speak("$word means $meanings");
-        await Future.delayed(Duration(seconds: 3));
-      } catch (e) {
-        print("TTS Error: $e");
-        await Future.delayed(Duration(seconds: 2));
-      }
-    }
-    
-    // Show success/failure animation
-    if (mounted) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        barrierColor: Colors.black54,
-        builder: (BuildContext context) {
-          return _SimpleAnimationDialog(isCorrect: isCorrect);
-        },
-      ).then((_) {
-        if (mounted) {
-          _navigateToNextWord();
-        }
-      });
-    }
-  }
 
   void _navigateToNextWord() {
     if (widget.currentIndex + 1 < widget.wordList.length) {
@@ -662,6 +606,89 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
       },
     );
   }
+  // Add this import at the top of word_list_practice_page.dart
+
+// Replace the _handleOptionSelection method with this:
+void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, String? meanings) async {
+  // Cancel auto move timer
+  autoMoveTimer?.cancel();
+  
+  setState(() {
+    isAnswered = true;
+    selectedAnswer = isCorrect;
+  });
+
+  // Record the attempt in progress tracking
+  await ProgressService.recordWordAttempt(
+    word: word!,
+    isCorrect: isCorrect,
+    customStatus: isCorrect ? 'correct' : 'incorrect',
+  );
+
+  // If correct, mark as mastered
+  if (isCorrect) {
+    await ProgressService.markWordAsMastered(word);
+  }
+
+  // Play TTS for incorrect answers
+  if (!isCorrect) {
+    try {
+      await ttsService.speak("$word means $meanings");
+      await Future.delayed(Duration(seconds: 3));
+    } catch (e) {
+      print("TTS Error: $e");
+      await Future.delayed(Duration(seconds: 2));
+    }
+  }
+  
+  // Show success/failure animation
+  if (mounted) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black54,
+      builder: (BuildContext context) {
+        return _SimpleAnimationDialog(isCorrect: isCorrect);
+      },
+    ).then((_) {
+      if (mounted) {
+        _navigateToNextWord();
+      }
+    });
+  }
+}
+
+// Replace the _handleSkip method with this:
+void _handleSkip(BuildContext context, int currentIndex) async {
+  autoMoveTimer?.cancel();
+  setState(() {
+    isAnswered = true;
+  });
+  
+  // Record the skip as an attempt
+  final wordData = widget.wordList[currentIndex];
+  await ProgressService.recordWordAttempt(
+    word: wordData["word"]!,
+    isCorrect: false,
+    customStatus: 'skipped',
+  );
+  
+  Future.delayed(Duration(milliseconds: 500), () {
+    if (currentIndex + 1 < widget.wordList.length) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => WordListPracticePage(
+            db: widget.db,
+            currentIndex: currentIndex + 1,
+            wordList: widget.wordList,
+          ),
+        ),
+      );
+    } else {
+      _showCompletionDialog();
+    }
+  });
+}
 }
 
 class OptionsWidget extends StatelessWidget {

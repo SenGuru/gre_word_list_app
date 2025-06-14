@@ -19,18 +19,75 @@ class WordDatabase {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, fileName);
     await _copyDatabaseFromAssets(fileName, path);
-    return await openDatabase(path, version: 1);
+    
+    return await openDatabase(
+      path, 
+      version: 2, // Increased version for new tables
+      onCreate: _createProgressTables,
+      onUpgrade: _onUpgrade,
+    );
   }
 
   Future<void> _copyDatabaseFromAssets(String fileName, String targetPath) async {
     final exists = await File(targetPath).exists();
     if (!exists) {
-      final data = await rootBundle.load('assets/$fileName'); // Access file from assets
+      final data = await rootBundle.load('assets/$fileName');
       final bytes = data.buffer.asUint8List();
-      await File(targetPath).writeAsBytes(bytes); // Copy file to the device's local storage
+      await File(targetPath).writeAsBytes(bytes);
     }
   }
 
+  // Create progress tracking tables
+  Future<void> _createProgressTables(Database db, int version) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_word_progress (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        word TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'unseen',
+        attempts INTEGER DEFAULT 0,
+        correct_attempts INTEGER DEFAULT 0,
+        last_seen INTEGER,
+        created_at INTEGER,
+        updated_at INTEGER,
+        UNIQUE(user_id, word)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_bookmarks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        word TEXT NOT NULL,
+        created_at INTEGER,
+        UNIQUE(user_id, word)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_statistics (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL UNIQUE,
+        total_words_seen INTEGER DEFAULT 0,
+        words_mastered INTEGER DEFAULT 0,
+        total_attempts INTEGER DEFAULT 0,
+        correct_attempts INTEGER DEFAULT 0,
+        study_streak INTEGER DEFAULT 0,
+        last_study_date INTEGER,
+        created_at INTEGER,
+        updated_at INTEGER
+      )
+    ''');
+  }
+
+  // Handle database upgrades
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createProgressTables(db, newVersion);
+    }
+  }
+
+  // ORIGINAL WORD METHODS (keeping your existing functionality)
   Future<Map<String, String>?> getWord(int recordId) async {
     final db = await instance.database;
     final result = await db.query(
@@ -131,6 +188,307 @@ class WordDatabase {
       return result.first['count'] as int;
     }
     return 0;
+  }
+
+  // NEW PROGRESS TRACKING METHODS
+
+  // Get words by set with progress info
+  Future<List<Map<String, dynamic>>> getWordsBySetWithProgress(int setNumber, String userId) async {
+    final db = await instance.database;
+    final result = await db.rawQuery('''
+      SELECT 
+        w.word,
+        w.meanings,
+        w.setnumber,
+        COALESCE(p.status, 'unseen') as status,
+        COALESCE(p.attempts, 0) as attempts,
+        COALESCE(p.correct_attempts, 0) as correct_attempts,
+        CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked
+      FROM wordlist w
+      LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+      LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+      WHERE w.setnumber = ?
+      ORDER BY w.word
+    ''', [userId, userId, setNumber]);
+
+    return result.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  // Get filtered words based on status
+  Future<List<Map<String, dynamic>>> getFilteredWords(
+    int setNumber, 
+    String userId, 
+    String filter // 'all', 'known', 'unknown', 'wrong', 'bookmarked'
+  ) async {
+    final db = await instance.database;
+    
+    String whereClause = 'w.setnumber = ?';
+    List<dynamic> whereArgs = [setNumber];
+
+    switch (filter.toLowerCase()) {
+      case 'known':
+        whereClause += ' AND p.status = ?';
+        whereArgs.addAll([userId, userId, 'mastered']);
+        break;
+      case 'unknown':
+        whereClause += ' AND (p.status IS NULL OR p.status = ?)';
+        whereArgs.addAll([userId, userId, 'unseen']);
+        break;
+      case 'wrong':
+        whereClause += ' AND p.status = ?';
+        whereArgs.addAll([userId, userId, 'incorrect']);
+        break;
+      case 'bookmarked':
+        whereClause += ' AND b.word IS NOT NULL';
+        whereArgs.addAll([userId, userId]);
+        break;
+      default: // 'all'
+        whereArgs.addAll([userId, userId]);
+        break;
+    }
+
+    final result = await db.rawQuery('''
+      SELECT 
+        w.word,
+        w.meanings,
+        w.setnumber,
+        COALESCE(p.status, 'unseen') as status,
+        COALESCE(p.attempts, 0) as attempts,
+        COALESCE(p.correct_attempts, 0) as correct_attempts,
+        CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked
+      FROM wordlist w
+      LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+      LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+      WHERE $whereClause
+      ORDER BY w.word
+    ''', whereArgs);
+
+    return result.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  // Record word practice attempt
+  Future<void> recordWordAttempt(
+    String userId, 
+    String word, 
+    bool isCorrect,
+    {String? newStatus}
+  ) async {
+    final db = await instance.database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    // Determine status based on attempt
+    String status = newStatus ?? (isCorrect ? 'correct' : 'incorrect');
+    
+    await db.execute('''
+      INSERT OR REPLACE INTO user_word_progress 
+      (user_id, word, status, attempts, correct_attempts, last_seen, created_at, updated_at)
+      VALUES (
+        ?,
+        ?,
+        ?,
+        COALESCE((SELECT attempts FROM user_word_progress WHERE user_id = ? AND word = ?), 0) + 1,
+        COALESCE((SELECT correct_attempts FROM user_word_progress WHERE user_id = ? AND word = ?), 0) + ?,
+        ?,
+        COALESCE((SELECT created_at FROM user_word_progress WHERE user_id = ? AND word = ?), ?),
+        ?
+      )
+    ''', [
+      userId, word, status, 
+      userId, word, // for attempts lookup
+      userId, word, isCorrect ? 1 : 0, // for correct_attempts lookup
+      now, // last_seen
+      userId, word, now, // for created_at lookup with fallback
+      now // updated_at
+    ]);
+
+    // Update user statistics
+    await _updateUserStatistics(userId);
+  }
+
+  // Mark word as mastered
+  Future<void> markWordAsMastered(String userId, String word) async {
+    final db = await instance.database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    await db.execute('''
+      INSERT OR REPLACE INTO user_word_progress 
+      (user_id, word, status, attempts, correct_attempts, last_seen, created_at, updated_at)
+      VALUES (
+        ?,
+        ?,
+        'mastered',
+        COALESCE((SELECT attempts FROM user_word_progress WHERE user_id = ? AND word = ?), 0),
+        COALESCE((SELECT correct_attempts FROM user_word_progress WHERE user_id = ? AND word = ?), 0),
+        ?,
+        COALESCE((SELECT created_at FROM user_word_progress WHERE user_id = ? AND word = ?), ?),
+        ?
+      )
+    ''', [
+      userId, word,
+      userId, word, // for attempts lookup
+      userId, word, // for correct_attempts lookup
+      now, // last_seen
+      userId, word, now, // for created_at lookup
+      now // updated_at
+    ]);
+
+    await _updateUserStatistics(userId);
+  }
+
+  // Bookmark methods
+  Future<void> toggleBookmark(String userId, String word) async {
+    final db = await instance.database;
+    
+    final existing = await db.query(
+      'user_bookmarks',
+      where: 'user_id = ? AND word = ?',
+      whereArgs: [userId, word],
+    );
+
+    if (existing.isNotEmpty) {
+      // Remove bookmark
+      await db.delete(
+        'user_bookmarks',
+        where: 'user_id = ? AND word = ?',
+        whereArgs: [userId, word],
+      );
+    } else {
+      // Add bookmark
+      await db.insert('user_bookmarks', {
+        'user_id': userId,
+        'word': word,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      });
+    }
+  }
+
+  Future<bool> isWordBookmarked(String userId, String word) async {
+    final db = await instance.database;
+    final result = await db.query(
+      'user_bookmarks',
+      where: 'user_id = ? AND word = ?',
+      whereArgs: [userId, word],
+    );
+    return result.isNotEmpty;
+  }
+
+  Future<List<String>> getUserBookmarks(String userId) async {
+    final db = await instance.database;
+    final result = await db.query(
+      'user_bookmarks',
+      columns: ['word'],
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'created_at DESC',
+    );
+    return result.map((row) => row['word'] as String).toList();
+  }
+
+  // Statistics methods
+  Future<Map<String, dynamic>> getUserStatistics(String userId) async {
+    final db = await instance.database;
+    
+    // Get or create user statistics
+    var result = await db.query(
+      'user_statistics',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+    );
+
+    if (result.isEmpty) {
+      // Create initial statistics
+      await db.insert('user_statistics', {
+        'user_id': userId,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      });
+      
+      result = await db.query(
+        'user_statistics',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+    }
+
+    return Map<String, dynamic>.from(result.first);
+  }
+
+  Future<void> _updateUserStatistics(String userId) async {
+    final db = await instance.database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    // Calculate statistics from progress data
+    final stats = await db.rawQuery('''
+      SELECT 
+        COUNT(*) as total_words_seen,
+        SUM(CASE WHEN status = 'mastered' THEN 1 ELSE 0 END) as words_mastered,
+        SUM(attempts) as total_attempts,
+        SUM(correct_attempts) as correct_attempts
+      FROM user_word_progress 
+      WHERE user_id = ?
+    ''', [userId]);
+
+    final statRow = stats.first;
+
+    await db.execute('''
+      INSERT OR REPLACE INTO user_statistics 
+      (user_id, total_words_seen, words_mastered, total_attempts, correct_attempts, updated_at, created_at)
+      VALUES (
+        ?,
+        ?,
+        ?,
+        ?,
+        ?,
+        ?,
+        COALESCE((SELECT created_at FROM user_statistics WHERE user_id = ?), ?)
+      )
+    ''', [
+      userId,
+      statRow['total_words_seen'] ?? 0,
+      statRow['words_mastered'] ?? 0,
+      statRow['total_attempts'] ?? 0,
+      statRow['correct_attempts'] ?? 0,
+      now,
+      userId,
+      now,
+    ]);
+  }
+
+  // Get progress counts for a set
+  Future<Map<String, int>> getSetProgressCounts(int setNumber, String userId) async {
+    final db = await instance.database;
+    
+    final result = await db.rawQuery('''
+      SELECT 
+        COUNT(*) as total,
+        SUM(CASE WHEN p.status = 'mastered' THEN 1 ELSE 0 END) as mastered,
+        SUM(CASE WHEN p.status IS NULL OR p.status = 'unseen' THEN 1 ELSE 0 END) as unseen,
+        SUM(CASE WHEN p.status = 'incorrect' THEN 1 ELSE 0 END) as incorrect,
+        SUM(CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END) as bookmarked
+      FROM wordlist w
+      LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+      LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+      WHERE w.setnumber = ?
+    ''', [userId, userId, setNumber]);
+
+    final row = result.first;
+    return {
+      'total': row['total'] as int,
+      'mastered': row['mastered'] as int,
+      'unseen': row['unseen'] as int,
+      'incorrect': row['incorrect'] as int,
+      'bookmarked': row['bookmarked'] as int,
+      'remaining': (row['total'] as int) - (row['mastered'] as int),
+    };
+  }
+
+  // Reset user progress
+  Future<void> resetUserProgress(String userId) async {
+    final db = await instance.database;
+    
+    await db.delete('user_word_progress', where: 'user_id = ?', whereArgs: [userId]);
+    await db.delete('user_bookmarks', where: 'user_id = ?', whereArgs: [userId]);
+    await db.delete('user_statistics', where: 'user_id = ?', whereArgs: [userId]);
   }
 
   Future close() async {
