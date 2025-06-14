@@ -10,14 +10,12 @@ class AccountSelectionFifthStage extends StatelessWidget {
   AccountSelectionFifthStage({
     super.key,
     required this.listOrder,
-    required this.difficultyLevel,
     required this.wordlistType,
     required this.db,
     required this.setNumber,
   });
   
   String listOrder;
-  String difficultyLevel;
   String wordlistType;
   WordDatabase db;
   int setNumber;
@@ -46,7 +44,7 @@ class AccountSelectionFifthStage extends StatelessWidget {
               child: LinearProgressIndicator(
                 backgroundColor: Colors.white.withOpacity(0.3),
                 color: Themecolor.orange,
-                value: 5/5,
+                value: 4/4, // Changed from 5/5 to 4/4
                 borderRadius: BorderRadius.circular(10.r),
                 minHeight: 4.h,
               ),
@@ -178,13 +176,6 @@ class AccountSelectionFifthStage extends StatelessWidget {
                           wordlistType,
                           Icons.filter_list,
                           Themecolor.orange,
-                        ),
-                        SizedBox(height: 12.h),
-                        _buildSummaryItem(
-                          "Difficulty",
-                          difficultyLevel,
-                          Icons.trending_up,
-                          _getDifficultyColor(difficultyLevel),
                         ),
                         SizedBox(height: 12.h),
                         _buildSummaryItem(
@@ -334,7 +325,7 @@ class AccountSelectionFifthStage extends StatelessWidget {
                   flex: 2,
                   child: ElevatedButton(
                     onPressed: () async {
-                      final wordList = await db.getWordsBySet(setNumber + 1);
+                      final wordList = await _getWordListBasedOnSelection();
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (context) => WordListPracticePage(
@@ -381,6 +372,43 @@ class AccountSelectionFifthStage extends StatelessWidget {
     );
   }
 
+  Future<List<Map<String, String>>> _getWordListBasedOnSelection() async {
+    List<Map<String, String>> wordList = [];
+    
+    // Get words based on type
+    switch (wordlistType.toLowerCase()) {
+      case 'all':
+        wordList = await db.getWordsBySet(setNumber + 1);
+        break;
+      case 'known':
+      case 'unknown':
+      case 'wrong':
+      case 'bookmarked':
+        // For now, fallback to all words since progress service integration
+        // would require more complex filtering
+        wordList = await db.getWordsBySet(setNumber + 1);
+        break;
+      default:
+        wordList = await db.getWordsBySet(setNumber + 1);
+    }
+    
+    // Apply ordering
+    switch (listOrder.toLowerCase()) {
+      case 'random':
+        wordList.shuffle();
+        break;
+      case 'alphabetical':
+        wordList.sort((a, b) => a['word']!.compareTo(b['word']!));
+        break;
+      case 'sequential':
+      default:
+        // Keep original order
+        break;
+    }
+    
+    return wordList;
+  }
+
   Widget _buildSummaryItem(String label, String value, IconData icon, Color color) {
     return Row(
       children: [
@@ -423,18 +451,5 @@ class AccountSelectionFifthStage extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  Color _getDifficultyColor(String difficulty) {
-    switch (difficulty.toLowerCase()) {
-      case 'easy':
-        return Themecolor.green;
-      case 'moderate':
-        return Themecolor.orange;
-      case 'hard':
-        return Themecolor.red;
-      default:
-        return Themecolor.primaryColorPurple;
-    }
   }
 }

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/login_page.dart';
 import 'package:gre_word_list_app/main.dart';
+import 'package:gre_word_list_app/onboarding_flow.dart';
 import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/auth_service.dart';
 
@@ -546,7 +547,8 @@ class _SignUpPageState extends State<SignUpPage> {
 
         if (result.success) {
           _showMessage('Account created successfully! Welcome to GRE Word Master.');
-          _navigateToHome();
+          // Navigate to onboarding for NEW users
+          _navigateToOnboarding();
         } else {
           _showMessage(result.error ?? 'Registration failed', isError: true);
         }
@@ -579,13 +581,18 @@ class _SignUpPageState extends State<SignUpPage> {
           email: 'demo@grewordmaster.com',
           password: 'demo123',
         );
-      }
-
-      if (result.success) {
-        _showMessage('Demo account ready! Welcome to GRE Word Master.');
-        _navigateToHome();
+        
+        if (result.success) {
+          _showMessage('Demo account ready! Welcome to GRE Word Master.');
+          // Navigate to onboarding for NEW demo user
+          _navigateToOnboarding();
+        } else {
+          _showMessage('Demo account setup failed', isError: true);
+        }
       } else {
-        _showMessage('Demo account setup failed', isError: true);
+        _showMessage('Demo account ready! Welcome back.');
+        // Navigate to main app for EXISTING demo user
+        _navigateToHome();
       }
     } catch (e) {
       _showMessage('Demo account setup failed', isError: true);
@@ -594,6 +601,17 @@ class _SignUpPageState extends State<SignUpPage> {
         _isLoading = false;
       });
     }
+  }
+
+  void _navigateToOnboarding() {
+    final db = WordDatabase.instance;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OnboardingFlow(db: db),
+      ),
+      (route) => false,
+    );
   }
 
   void _navigateToHome() {

@@ -57,7 +57,7 @@ class _AccountSelectionSecondStageState extends State<AccountSelectionSecondStag
               child: LinearProgressIndicator(
                 backgroundColor: Colors.white.withOpacity(0.3),
                 color: Themecolor.orange,
-                value: 2/5,
+                value: 2/4, // Changed from 2/5 to 2/4
                 borderRadius: BorderRadius.circular(10.r),
                 minHeight: 4.h,
               ),

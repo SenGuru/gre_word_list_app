@@ -33,6 +33,7 @@ class _LoginPageState extends State<LoginPage> {
     if (AuthService.isLoggedIn()) {
       final user = await AuthService.getCurrentUser();
       if (user != null) {
+        // Existing users go directly to main app
         _navigateToHome();
       }
     }
@@ -543,6 +544,7 @@ class _LoginPageState extends State<LoginPage> {
 
         if (result.success) {
           _showMessage('Login successful! Welcome back.');
+          // Existing users go directly to main app (no onboarding)
           _navigateToHome();
         } else {
           _showMessage(result.error ?? 'Login failed', isError: true);
@@ -570,7 +572,7 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       if (!result.success) {
-        // Create demo account
+        // Create demo account if it doesn't exist
         result = await AuthService.register(
           name: 'Demo User',
           email: 'demo@grewordmaster.com',
@@ -580,6 +582,7 @@ class _LoginPageState extends State<LoginPage> {
 
       if (result.success) {
         _showMessage('Demo login successful!');
+        // Demo login always goes to main app (existing user behavior)
         _navigateToHome();
       } else {
         _showMessage('Demo login failed', isError: true);

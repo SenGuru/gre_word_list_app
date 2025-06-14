@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:gre_word_list_app/account_selection_fourth.dart';
+import 'package:gre_word_list_app/account_selection_fifth.dart';
 import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 
@@ -28,7 +28,7 @@ class AccountSelectionThirdStage extends StatelessWidget {
         title: Column(
           children: [
             Text(
-              'Difficulty Level',
+              'Word Order',
               style: GoogleFonts.poppins(
                 color: Themecolor.white,
                 fontWeight: FontWeight.w600,
@@ -41,7 +41,7 @@ class AccountSelectionThirdStage extends StatelessWidget {
               child: LinearProgressIndicator(
                 backgroundColor: Colors.white.withOpacity(0.3),
                 color: Themecolor.orange,
-                value: 3/5,
+                value: 3/4, // Changed from 4/5 to 3/4
                 borderRadius: BorderRadius.circular(10.r),
                 minHeight: 4.h,
               ),
@@ -69,13 +69,13 @@ class AccountSelectionThirdStage extends StatelessWidget {
             child: Column(
               children: [
                 Icon(
-                  Icons.trending_up,
+                  Icons.sort,
                   color: Themecolor.white,
                   size: 48.sp,
                 ),
                 SizedBox(height: 16.h),
                 Text(
-                  "Select Difficulty Level",
+                  "Choose Word Order",
                   style: GoogleFonts.poppins(
                     color: Themecolor.white,
                     fontWeight: FontWeight.bold,
@@ -85,7 +85,7 @@ class AccountSelectionThirdStage extends StatelessWidget {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  "Choose the challenge level for your practice",
+                  "Select how you want words to be presented",
                   style: GoogleFonts.poppins(
                     color: Themecolor.white.withOpacity(0.9),
                     fontSize: 14.sp,
@@ -96,38 +96,38 @@ class AccountSelectionThirdStage extends StatelessWidget {
             ),
           ),
           
-          // Difficulty Options
+          // Order Options
           Expanded(
             child: ListView(
               padding: EdgeInsets.all(16.w),
               children: [
-                DifficultySelectorWidget(
-                  label: "Hard",
-                  description: "Challenging words for advanced learners",
-                  icon: Icons.whatshot,
-                  color: Themecolor.red,
-                  wordlistType: label,
-                  db: db,
-                  setNumber: setNumber,
-                ),
-                SizedBox(height: 12.h),
-                DifficultySelectorWidget(
-                  label: "Moderate",
-                  description: "Balanced difficulty for steady progress",
-                  icon: Icons.speed,
-                  color: Themecolor.orange,
-                  wordlistType: label,
-                  db: db,
-                  setNumber: setNumber,
-                ),
-                SizedBox(height: 12.h),
-                DifficultySelectorWidget(
-                  label: "Easy",
-                  description: "Beginner-friendly words to build confidence",
-                  icon: Icons.lightbulb_outline,
+                OrderSelectorWidget(
+                  label: "Sequential",
+                  description: "Words in their original order from the set",
+                  icon: Icons.format_list_numbered,
                   color: Themecolor.green,
-                  wordlistType: label,
                   db: db,
+                  wordlistType: label,
+                  setNumber: setNumber,
+                ),
+                SizedBox(height: 12.h),
+                OrderSelectorWidget(
+                  label: "Random",
+                  description: "Mix up the word order for varied practice",
+                  icon: Icons.shuffle,
+                  color: Themecolor.orange,
+                  db: db,
+                  wordlistType: label,
+                  setNumber: setNumber,
+                ),
+                SizedBox(height: 12.h),
+                OrderSelectorWidget(
+                  label: "Alphabetical",
+                  description: "Words sorted alphabetically A to Z",
+                  icon: Icons.sort_by_alpha,
+                  color: Themecolor.primaryColorPurple,
+                  db: db,
+                  wordlistType: label,
                   setNumber: setNumber,
                 ),
               ],
@@ -139,8 +139,8 @@ class AccountSelectionThirdStage extends StatelessWidget {
   }
 }
 
-class DifficultySelectorWidget extends StatelessWidget {
-  DifficultySelectorWidget({
+class OrderSelectorWidget extends StatelessWidget {
+  OrderSelectorWidget({
     required this.label,
     required this.description,
     required this.icon,
@@ -151,22 +151,22 @@ class DifficultySelectorWidget extends StatelessWidget {
     required this.setNumber,
   });
   
-  final String label;
-  final String description;
-  final IconData icon;
-  final Color color;
-  final String wordlistType;
-  final WordDatabase db;
-  final int setNumber;
+  String label;
+  String description;
+  IconData icon;
+  Color color;
+  String wordlistType;
+  WordDatabase db;
+  int setNumber;
   
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () {
-        Navigator.of(context).pushReplacement(
+        Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (context) => AccountSelectionFourthStage(
-              difficultyLevel: label,
+            builder: (context) => AccountSelectionFifthStage(
+              listOrder: label,
               wordlistType: wordlistType,
               db: db,
               setNumber: setNumber,
@@ -212,19 +212,13 @@ class DifficultySelectorWidget extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        "$label Words",
-                        style: GoogleFonts.poppins(
-                          fontSize: 20.sp,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      SizedBox(width: 8.w),
-                      _buildDifficultyIndicator(),
-                    ],
+                  Text(
+                    "$label Order",
+                    style: GoogleFonts.poppins(
+                      fontSize: 20.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
                   ),
                   SizedBox(height: 6.h),
                   Text(
@@ -246,19 +240,6 @@ class DifficultySelectorWidget extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-  
-  Widget _buildDifficultyIndicator() {
-    int stars = label == "Easy" ? 1 : label == "Moderate" ? 2 : 3;
-    return Row(
-      children: List.generate(3, (index) {
-        return Icon(
-          index < stars ? Icons.star : Icons.star_border,
-          color: color,
-          size: 16.sp,
-        );
-      }),
     );
   }
 }

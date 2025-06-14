@@ -33,7 +33,7 @@ class AccountSelectionFirstStage extends StatelessWidget {
               child: LinearProgressIndicator(
                 backgroundColor: Colors.white.withOpacity(0.3),
                 color: Themecolor.orange,
-                value: 1/5,
+                value: 1/4, // Changed from 1/5 to 1/4
                 borderRadius: BorderRadius.circular(10.r),
                 minHeight: 4.h,
               ),

@@ -19,10 +19,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   PageController pageController = PageController();
   int currentPage = 0;
   
-  // Onboarding data
+  // Onboarding data (removed difficulty)
   String selectedGoal = '';
   String selectedTimeframe = '';
-  String selectedDifficulty = '';
   int dailyGoal = 10;
   bool enableNotifications = true;
   
@@ -53,7 +52,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     },
   ];
 
-  final int totalPages = 8; // 4 welcome + 4 setup pages
+  final int totalPages = 7; // 4 welcome + 3 setup pages (removed difficulty)
 
   @override
   Widget build(BuildContext context) {
@@ -130,10 +129,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   page['subtitle'],
                   page['icon'],
                 )).toList(),
-                // Setup pages
+                // Setup pages (removed difficulty page)
                 _buildGoalSelectionPage(),
                 _buildTimeframePage(),
-                _buildDifficultyPage(),
                 _buildCompletionPage(),
               ],
             ),
@@ -474,150 +472,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     );
   }
 
-  Widget _buildDifficultyPage() {
-    final difficulties = [
-      {
-        'title': 'Beginner',
-        'subtitle': 'New to advanced vocabulary',
-        'description': 'Start with fundamental words and basic concepts',
-        'color': Themecolor.green,
-      },
-      {
-        'title': 'Intermediate',
-        'subtitle': 'Some vocabulary knowledge',
-        'description': 'Mix of common and challenging words',
-        'color': Themecolor.orange,
-      },
-      {
-        'title': 'Advanced',
-        'subtitle': 'Strong vocabulary base',
-        'description': 'Focus on complex and nuanced words',
-        'color': Themecolor.red,
-      },
-    ];
-
-    return Container(
-      padding: EdgeInsets.all(32.w),
-      child: Column(
-        children: [
-          SizedBox(height: 40.h),
-          Icon(
-            Icons.trending_up,
-            size: 80.sp,
-            color: Themecolor.white,
-          ),
-          SizedBox(height: 32.h),
-          Text(
-            'What\'s your current level?',
-            style: GoogleFonts.poppins(
-              fontSize: 24.sp,
-              fontWeight: FontWeight.bold,
-              color: Themecolor.white,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 16.h),
-          Text(
-            'Don\'t worry, you can always adjust this later',
-            style: GoogleFonts.poppins(
-              fontSize: 14.sp,
-              color: Themecolor.white.withOpacity(0.8),
-            ),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 32.h),
-          Expanded(
-            child: ListView.builder(
-              itemCount: difficulties.length,
-              itemBuilder: (context, index) {
-                final difficulty = difficulties[index];
-                final isSelected = selectedDifficulty == difficulty['title'];
-                
-                return Container(
-                  margin: EdgeInsets.only(bottom: 16.h),
-                  child: InkWell(
-                    onTap: () {
-                      setState(() {
-                        selectedDifficulty = difficulty['title'] as String;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(12.r),
-                    child: Container(
-                      padding: EdgeInsets.all(20.w),
-                      decoration: BoxDecoration(
-                        color: isSelected 
-                            ? Themecolor.white.withOpacity(0.2)
-                            : Themecolor.white.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(
-                          color: isSelected 
-                              ? Themecolor.white
-                              : Themecolor.white.withOpacity(0.3),
-                          width: isSelected ? 2.w : 1.w,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 12.w,
-                            height: 60.h,
-                            decoration: BoxDecoration(
-                              color: difficulty['color'] as Color,
-                              borderRadius: BorderRadius.circular(6.r),
-                            ),
-                          ),
-                          SizedBox(width: 16.w),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  difficulty['title'] as String,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 18.sp,
-                                    fontWeight: FontWeight.w600,
-                                    color: Themecolor.white,
-                                  ),
-                                ),
-                                SizedBox(height: 4.h),
-                                Text(
-                                  difficulty['subtitle'] as String,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14.sp,
-                                    color: Themecolor.white.withOpacity(0.9),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                SizedBox(height: 4.h),
-                                Text(
-                                  difficulty['description'] as String,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12.sp,
-                                    color: Themecolor.white.withOpacity(0.7),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(
-                              Icons.check_circle,
-                              color: Themecolor.white,
-                              size: 24.sp,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildCompletionPage() {
     return Container(
       padding: EdgeInsets.all(32.w),
@@ -679,7 +533,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 SizedBox(height: 20.h),
                 _buildSummaryItem('Goal', selectedGoal),
                 _buildSummaryItem('Timeframe', selectedTimeframe),
-                _buildSummaryItem('Level', selectedDifficulty),
               ],
             ),
           ),
@@ -772,10 +625,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         _showValidationError('Please select your timeframe');
         return;
       }
-      if (currentPage == pages.length + 2 && selectedDifficulty.isEmpty) {
-        _showValidationError('Please select your difficulty level');
-        return;
-      }
 
       pageController.nextPage(
         duration: Duration(milliseconds: 300),
@@ -801,11 +650,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   void _completeOnboarding() async {
-    // Save onboarding preferences
+    // Save onboarding preferences (removed difficulty)
     await SharedPrefsHelper.saveBool('onboarding_completed', true);
     await SharedPrefsHelper.saveString('user_goal', selectedGoal);
     await SharedPrefsHelper.saveString('user_timeframe', selectedTimeframe);
-    await SharedPrefsHelper.saveString('user_difficulty', selectedDifficulty);
 
     // Navigate to main app
     if (mounted) {
