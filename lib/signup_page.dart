@@ -5,6 +5,7 @@ import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/login_page.dart';
 import 'package:gre_word_list_app/main.dart';
 import 'package:gre_word_list_app/database_helper.dart';
+import 'package:gre_word_list_app/auth_service.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -88,10 +89,10 @@ class _SignUpPageState extends State<SignUpPage> {
                   hint: 'Enter your full name',
                   prefixIcon: Icons.person_outline,
                   validator: (value) {
-                    if (value == null || value.isEmpty) {
+                    if (value == null || value.trim().isEmpty) {
                       return 'Please enter your full name';
                     }
-                    if (value.length < 2) {
+                    if (value.trim().length < 2) {
                       return 'Name must be at least 2 characters';
                     }
                     return null;
@@ -108,10 +109,10 @@ class _SignUpPageState extends State<SignUpPage> {
                   prefixIcon: Icons.email_outlined,
                   keyboardType: TextInputType.emailAddress,
                   validator: (value) {
-                    if (value == null || value.isEmpty) {
+                    if (value == null || value.trim().isEmpty) {
                       return 'Please enter your email';
                     }
-                    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value.trim())) {
                       return 'Please enter a valid email address';
                     }
                     return null;
@@ -137,8 +138,8 @@ class _SignUpPageState extends State<SignUpPage> {
                     if (value == null || value.isEmpty) {
                       return 'Please enter a password';
                     }
-                    if (value.length < 8) {
-                      return 'Password must be at least 8 characters';
+                    if (value.length < 6) {
+                      return 'Password must be at least 6 characters';
                     }
                     return null;
                   },
@@ -193,30 +194,37 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     SizedBox(width: 15.w),
                     Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: GoogleFonts.poppins(
-                            fontSize: 16.sp,
-                            color: Themecolor.greyText,
+                      child: GestureDetector(
+                        onTap: () {
+                          _showTermsDialog();
+                        },
+                        child: RichText(
+                          text: TextSpan(
+                            style: GoogleFonts.poppins(
+                              fontSize: 16.sp,
+                              color: Themecolor.greyText,
+                            ),
+                            children: [
+                              TextSpan(text: 'I agree to the '),
+                              TextSpan(
+                                text: 'Terms of Service',
+                                style: TextStyle(
+                                  color: Themecolor.primaryColorPurple,
+                                  fontWeight: FontWeight.w600,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                              TextSpan(text: ' and '),
+                              TextSpan(
+                                text: 'Privacy Policy',
+                                style: TextStyle(
+                                  color: Themecolor.primaryColorPurple,
+                                  fontWeight: FontWeight.w600,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ],
                           ),
-                          children: [
-                            TextSpan(text: 'I agree to the '),
-                            TextSpan(
-                              text: 'Terms of Service',
-                              style: TextStyle(
-                                color: Themecolor.primaryColorPurple,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            TextSpan(text: ' and '),
-                            TextSpan(
-                              text: 'Privacy Policy',
-                              style: TextStyle(
-                                color: Themecolor.primaryColorPurple,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                     ),
@@ -284,24 +292,8 @@ class _SignUpPageState extends State<SignUpPage> {
                 
                 SizedBox(height: 28.h),
                 
-                // Social Sign Up Buttons
-                _buildSocialButton(
-                  icon: Icons.g_mobiledata,
-                  label: 'Continue with Google',
-                  onTap: () {
-                    // Handle Google sign up
-                  },
-                ),
-                
-                SizedBox(height: 15.h),
-                
-                _buildSocialButton(
-                  icon: Icons.facebook,
-                  label: 'Continue with Facebook',
-                  onTap: () {
-                    // Handle Facebook sign up
-                  },
-                ),
+                // Demo Account Button
+                _buildDemoButton(),
                 
                 SizedBox(height: 36.h),
                 
@@ -435,36 +427,107 @@ class _SignUpPageState extends State<SignUpPage> {
     );
   }
 
-  Widget _buildSocialButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
+  Widget _buildDemoButton() {
     return SizedBox(
       width: double.infinity,
       height: 60.h,
       child: OutlinedButton.icon(
-        onPressed: onTap,
+        onPressed: _handleDemoSignUp,
         icon: Icon(
-          icon,
+          Icons.account_circle,
           size: 28.sp,
-          color: Themecolor.greyText,
+          color: Themecolor.orange,
         ),
         label: Text(
-          label,
+          'Try Demo Account',
           style: GoogleFonts.poppins(
             fontSize: 18.sp,
             fontWeight: FontWeight.w500,
-            color: Colors.black87,
+            color: Themecolor.orange,
           ),
         ),
         style: OutlinedButton.styleFrom(
-          side: BorderSide(color: Themecolor.borderColor),
+          side: BorderSide(color: Themecolor.orange),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14.r),
           ),
         ),
       ),
+    );
+  }
+
+  void _showTermsDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.r),
+          ),
+          title: Text(
+            'Terms & Privacy',
+            style: GoogleFonts.poppins(
+              fontSize: 20.sp,
+              fontWeight: FontWeight.bold,
+              color: Themecolor.primaryColorPurple,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Terms of Service',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+                SizedBox(height: 8.h),
+                Text(
+                  '• Use the app responsibly\n• Respect intellectual property\n• No misuse of content\n• Account security is your responsibility',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14.sp,
+                    color: Themecolor.greyText,
+                    height: 1.5,
+                  ),
+                ),
+                SizedBox(height: 16.h),
+                Text(
+                  'Privacy Policy',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+                SizedBox(height: 8.h),
+                Text(
+                  '• We protect your personal data\n• No sharing with third parties\n• Data used only for app functionality\n• You can delete your account anytime',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14.sp,
+                    color: Themecolor.greyText,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'Close',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.primaryColorPurple,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -475,31 +538,85 @@ class _SignUpPageState extends State<SignUpPage> {
       });
 
       try {
-        // Simulate API call
-        await Future.delayed(Duration(seconds: 2));
-        
-        // Navigate to main app after successful signup
-        final db = WordDatabase.instance;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (context) => MyApp(db: db),
-          ),
-          (route) => false,
+        final result = await AuthService.register(
+          name: _nameController.text.trim(),
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
         );
+
+        if (result.success) {
+          _showMessage('Account created successfully! Welcome to GRE Word Master.');
+          _navigateToHome();
+        } else {
+          _showMessage(result.error ?? 'Registration failed', isError: true);
+        }
       } catch (e) {
-        // Handle error
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Sign up failed. Please try again.'),
-            backgroundColor: Themecolor.red,
-          ),
-        );
+        _showMessage('An unexpected error occurred', isError: true);
       } finally {
         setState(() {
           _isLoading = false;
         });
       }
     }
+  }
+
+  void _handleDemoSignUp() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      // Try to login with demo account, create if doesn't exist
+      var result = await AuthService.login(
+        email: 'demo@grewordmaster.com',
+        password: 'demo123',
+      );
+
+      if (!result.success) {
+        // Create demo account
+        result = await AuthService.register(
+          name: 'Demo User',
+          email: 'demo@grewordmaster.com',
+          password: 'demo123',
+        );
+      }
+
+      if (result.success) {
+        _showMessage('Demo account ready! Welcome to GRE Word Master.');
+        _navigateToHome();
+      } else {
+        _showMessage('Demo account setup failed', isError: true);
+      }
+    } catch (e) {
+      _showMessage('Demo account setup failed', isError: true);
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _navigateToHome() {
+    final db = WordDatabase.instance;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MainHomePage(db: db),
+      ),
+      (route) => false,
+    );
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Themecolor.red : Themecolor.green,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8.r),
+        ),
+      ),
+    );
   }
 }

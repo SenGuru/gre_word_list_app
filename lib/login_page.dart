@@ -5,6 +5,7 @@ import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/signup_page.dart';
 import 'package:gre_word_list_app/main.dart';
 import 'package:gre_word_list_app/database_helper.dart';
+import 'package:gre_word_list_app/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -20,6 +21,22 @@ class _LoginPageState extends State<LoginPage> {
   bool _isPasswordVisible = false;
   bool _isLoading = false;
   bool _rememberMe = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkExistingSession();
+  }
+
+  // Check if user is already logged in
+  void _checkExistingSession() async {
+    if (AuthService.isLoggedIn()) {
+      final user = await AuthService.getCurrentUser();
+      if (user != null) {
+        _navigateToHome();
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -228,24 +245,8 @@ class _LoginPageState extends State<LoginPage> {
                 
                 SizedBox(height: 24.h),
                 
-                // Social Sign In Buttons
-                _buildSocialButton(
-                  icon: Icons.g_mobiledata,
-                  label: 'Continue with Google',
-                  onTap: () {
-                    // Handle Google sign in
-                  },
-                ),
-                
-                SizedBox(height: 12.h),
-                
-                _buildSocialButton(
-                  icon: Icons.facebook,
-                  label: 'Continue with Facebook',
-                  onTap: () {
-                    // Handle Facebook sign in
-                  },
-                ),
+                // Demo Login Button
+                _buildDemoButton(),
                 
                 SizedBox(height: 40.h),
                 
@@ -379,31 +380,27 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildSocialButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
+  Widget _buildDemoButton() {
     return SizedBox(
       width: double.infinity,
       height: 56.h,
       child: OutlinedButton.icon(
-        onPressed: onTap,
+        onPressed: _handleDemoLogin,
         icon: Icon(
-          icon,
+          Icons.account_circle,
           size: 24.sp,
-          color: Themecolor.greyText,
+          color: Themecolor.orange,
         ),
         label: Text(
-          label,
+          'Try Demo Account',
           style: GoogleFonts.poppins(
             fontSize: 16.sp,
             fontWeight: FontWeight.w500,
-            color: Colors.black87,
+            color: Themecolor.orange,
           ),
         ),
         style: OutlinedButton.styleFrom(
-          side: BorderSide(color: Themecolor.borderColor),
+          side: BorderSide(color: Themecolor.orange),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12.r),
           ),
@@ -417,86 +414,116 @@ class _LoginPageState extends State<LoginPage> {
       context: context,
       builder: (BuildContext context) {
         final emailController = TextEditingController();
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.r),
-          ),
-          title: Text(
-            'Reset Password',
-            style: GoogleFonts.poppins(
-              fontSize: 20.sp,
-              fontWeight: FontWeight.bold,
-              color: Themecolor.primaryColorPurple,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Enter your email address to receive a password reset link.',
+        bool isLoading = false;
+        
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16.r),
+              ),
+              title: Text(
+                'Reset Password',
                 style: GoogleFonts.poppins(
-                  fontSize: 14.sp,
-                  color: Themecolor.greyText,
+                  fontSize: 20.sp,
+                  fontWeight: FontWeight.bold,
+                  color: Themecolor.primaryColorPurple,
                 ),
               ),
-              SizedBox(height: 16.h),
-              TextFormField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: 'Email Address',
-                  labelStyle: GoogleFonts.poppins(
-                    fontSize: 14.sp,
-                    color: Themecolor.greyText,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Enter your email address to reset your password.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 14.sp,
+                      color: Themecolor.greyText,
+                    ),
                   ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8.r),
+                  SizedBox(height: 16.h),
+                  TextFormField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: 'Email Address',
+                      labelStyle: GoogleFonts.poppins(
+                        fontSize: 14.sp,
+                        color: Themecolor.greyText,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8.r),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8.r),
+                        borderSide: BorderSide(
+                          color: Themecolor.primaryColorPurple,
+                        ),
+                      ),
+                    ),
                   ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8.r),
-                    borderSide: BorderSide(
-                      color: Themecolor.primaryColorPurple,
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isLoading ? null : () => Navigator.pop(context),
+                  child: Text(
+                    'Cancel',
+                    style: GoogleFonts.poppins(
+                      color: Themecolor.greyText,
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(
-                'Cancel',
-                style: GoogleFonts.poppins(
-                  color: Themecolor.greyText,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                // Handle password reset
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Password reset link sent to your email'),
-                    backgroundColor: Themecolor.green,
+                ElevatedButton(
+                  onPressed: isLoading ? null : () async {
+                    final email = emailController.text.trim();
+                    if (email.isEmpty) {
+                      _showMessage('Please enter your email address', isError: true);
+                      return;
+                    }
+
+                    setDialogState(() {
+                      isLoading = true;
+                    });
+
+                    final result = await AuthService.resetPassword(email: email);
+                    
+                    setDialogState(() {
+                      isLoading = false;
+                    });
+
+                    Navigator.pop(context);
+                    
+                    if (result.success) {
+                      _showMessage(result.message ?? 'Password reset successful');
+                    } else {
+                      _showMessage(result.error ?? 'Password reset failed', isError: true);
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Themecolor.primaryColorPurple,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
                   ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Themecolor.primaryColorPurple,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.r),
+                  child: isLoading
+                      ? SizedBox(
+                          width: 20.w,
+                          height: 20.h,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.w,
+                            valueColor: AlwaysStoppedAnimation<Color>(Themecolor.white),
+                          ),
+                        )
+                      : Text(
+                          'Reset',
+                          style: GoogleFonts.poppins(
+                            color: Themecolor.white,
+                          ),
+                        ),
                 ),
-              ),
-              child: Text(
-                'Send Link',
-                style: GoogleFonts.poppins(
-                  color: Themecolor.white,
-                ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
@@ -509,31 +536,84 @@ class _LoginPageState extends State<LoginPage> {
       });
 
       try {
-        // Simulate API call
-        await Future.delayed(Duration(seconds: 2));
-        
-        // Navigate to main app after successful login
-        final db = WordDatabase.instance;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (context) => MainHomePage(db: db),
-          ),
-          (route) => false,
+        final result = await AuthService.login(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
         );
+
+        if (result.success) {
+          _showMessage('Login successful! Welcome back.');
+          _navigateToHome();
+        } else {
+          _showMessage(result.error ?? 'Login failed', isError: true);
+        }
       } catch (e) {
-        // Handle error
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Login failed. Please check your credentials.'),
-            backgroundColor: Themecolor.red,
-          ),
-        );
+        _showMessage('An unexpected error occurred', isError: true);
       } finally {
         setState(() {
           _isLoading = false;
         });
       }
     }
+  }
+
+  void _handleDemoLogin() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      // Try to login with demo account, create if doesn't exist
+      var result = await AuthService.login(
+        email: 'demo@grewordmaster.com',
+        password: 'demo123',
+      );
+
+      if (!result.success) {
+        // Create demo account
+        result = await AuthService.register(
+          name: 'Demo User',
+          email: 'demo@grewordmaster.com',
+          password: 'demo123',
+        );
+      }
+
+      if (result.success) {
+        _showMessage('Demo login successful!');
+        _navigateToHome();
+      } else {
+        _showMessage('Demo login failed', isError: true);
+      }
+    } catch (e) {
+      _showMessage('Demo login failed', isError: true);
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _navigateToHome() {
+    final db = WordDatabase.instance;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MainHomePage(db: db),
+      ),
+      (route) => false,
+    );
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Themecolor.red : Themecolor.green,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8.r),
+        ),
+      ),
+    );
   }
 }

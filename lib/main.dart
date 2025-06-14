@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => AccountSelectionFirstStage(db: widget.db),
+                              ),
+                            );import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/OptionsPage.dart';
@@ -9,6 +13,7 @@ import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/select_set_page.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/landing_page.dart';
+import 'package:gre_word_list_app/auth_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized(); // Ensures everything is loaded
@@ -60,19 +65,114 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class MainHomePage extends StatelessWidget {
+class MainHomePage extends StatefulWidget {
   final WordDatabase db;
   MainHomePage({super.key, required this.db});
+
+  @override
+  State<MainHomePage> createState() => _MainHomePageState();
+}
+
+class _MainHomePageState extends State<MainHomePage> {
+  Map<String, dynamic>? currentUser;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCurrentUser();
+  }
+
+  void _loadCurrentUser() async {
+    final user = await AuthService.getCurrentUser();
+    if (mounted) {
+      setState(() {
+        currentUser = user;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Themecolor.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: Column(
+          children: [
+            // Fixed Header Section
+            Container(
+              padding: EdgeInsets.all(24.w),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Themecolor.primaryColorPurple,
+                    Themecolor.primaryColorPurpleSwatch,
+                  ],
+                ),
+              ),
+              child: Column(
+                children: [
+                  SizedBox(height: 20.h),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 35.r,
+                        backgroundColor: Themecolor.white,
+                        child: Icon(
+                          Icons.person,
+                          size: 35.sp,
+                          color: Themecolor.primaryColorPurple,
+                        ),
+                      ),
+                      SizedBox(width: 16.w),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Hello, Guru",
+                              style: GoogleFonts.poppins(
+                                color: Themecolor.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 24.sp,
+                              ),
+                            ),
+                            SizedBox(height: 4.h),
+                            Text(
+                              "Ready to master new words?",
+                              style: GoogleFonts.poppins(
+                                color: Themecolor.white.withOpacity(0.9),
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14.sp,
+                              ),
+                            )
+                          ],
+                        ),
+                      ),
+                      CircleAvatar(
+                        radius: 22.r,
+                        backgroundColor: Themecolor.white,
+                        child: Icon(
+                          Icons.notifications_outlined,
+                          size: 24.sp,
+                          color: Themecolor.primaryColorPurple,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 24.h),
+                ],
+              ),
+            ),
+            
+            // Scrollable Content
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(horizontal: 24.w),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               // Header Section
               Container(
                 padding: EdgeInsets.all(24.w),
@@ -106,7 +206,7 @@ class MainHomePage extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                "Hello, Guru",
+                                "Hello, ${currentUser?['name']?.split(' ').first ?? 'User'}",
                                 style: GoogleFonts.poppins(
                                   color: Themecolor.white,
                                   fontWeight: FontWeight.bold,
@@ -125,19 +225,21 @@ class MainHomePage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        CircleAvatar(
-                          radius: 22.r,
-                          backgroundColor: Themecolor.white,
-                          child: Icon(
-                            Icons.notifications_outlined,
-                            size: 24.sp,
-                            color: Themecolor.primaryColorPurple,
+                        GestureDetector(
+                          onTap: _showProfileMenu,
+                          child: CircleAvatar(
+                            radius: 22.r,
+                            backgroundColor: Themecolor.white,
+                            child: Icon(
+                              Icons.person,
+                              size: 24.sp,
+                              color: Themecolor.primaryColorPurple,
+                            ),
                           ),
                         ),
                       ],
                     ),
                     SizedBox(height: 24.h),
-                    
                   ],
                 ),
               ),
@@ -322,11 +424,10 @@ class MainHomePage extends StatelessWidget {
                                   height: 32.h,
                                   child: ElevatedButton(
                                     onPressed: () async {
-                                      final wordList = await db.getWordsBySet(index + 1);
                                       Navigator.of(context).push(
                                         MaterialPageRoute(
                                           builder: (context) => AccountSelectionSecondStage(
-                                            db: db,
+                                            db: widget.db,
                                             setNumber: index,
                                           ),
                                         ),
@@ -391,8 +492,6 @@ class MainHomePage extends StatelessWidget {
                       },
                     ),
                     
-                    SizedBox(height: 12.h),
-                    
                     _buildToolItem(
                       context,
                       icon: Icons.analytics_outlined,
@@ -402,8 +501,6 @@ class MainHomePage extends StatelessWidget {
                         // Handle analytics navigation
                       },
                     ),
-                    
-                    SizedBox(height: 12.h),
                     
                     _buildToolItem(
                       context,
@@ -418,7 +515,7 @@ class MainHomePage extends StatelessWidget {
                 ),
               ),
               
-              SizedBox(height: 40.h),
+              SizedBox(height: 24.h),
             ],
           ),
         ),
@@ -515,62 +612,72 @@ class MainHomePage extends StatelessWidget {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.all(16.w),
-        decoration: BoxDecoration(
-          color: Themecolor.white,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(
-            color: Themecolor.borderColor,
-            width: 1.w,
+    return Container(
+      margin: EdgeInsets.only(bottom: 12.h),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.all(16.w),
+          decoration: BoxDecoration(
+            color: Themecolor.white,
+            borderRadius: BorderRadius.circular(12.r),
+            border: Border.all(
+              color: Themecolor.borderColor,
+              width: 1.w,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 8.r,
+                offset: Offset(0, 2.h),
+              ),
+            ],
           ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: EdgeInsets.all(12.w),
-              decoration: BoxDecoration(
-                color: Themecolor.primaryColorPurple.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10.r),
+          child: Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(12.w),
+                decoration: BoxDecoration(
+                  color: Themecolor.primaryColorPurple.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                child: Icon(
+                  icon,
+                  color: Themecolor.primaryColorPurple,
+                  size: 24.sp,
+                ),
               ),
-              child: Icon(
-                icon,
-                color: Themecolor.primaryColorPurple,
-                size: 24.sp,
-              ),
-            ),
-            SizedBox(width: 16.w),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16.sp,
-                      color: Colors.black87,
+              SizedBox(width: 16.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16.sp,
+                        color: Colors.black87,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 2.h),
-                  Text(
-                    subtitle,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12.sp,
-                      color: Themecolor.greyText,
+                    SizedBox(height: 2.h),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.sp,
+                        color: Themecolor.greyText,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Icon(
-              Icons.arrow_forward_ios,
-              color: Themecolor.greyText,
-              size: 16.sp,
-            ),
-          ],
+              Icon(
+                Icons.arrow_forward_ios,
+                color: Themecolor.greyText,
+                size: 16.sp,
+              ),
+            ],
+          ),
         ),
       ),
     );

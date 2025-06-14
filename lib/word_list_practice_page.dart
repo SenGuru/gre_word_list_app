@@ -8,7 +8,6 @@ import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/main.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/tts.dart';
-import 'package:lottie/lottie.dart';
 
 class WordListPracticePage extends StatefulWidget {
   WordDatabase db;
@@ -29,34 +28,56 @@ class WordListPracticePage extends StatefulWidget {
 
 class _WordListPracticePageState extends State<WordListPracticePage> {
   final TTSService ttsService = TTSService();
-  bool spellOutEnabled = false;
-  Timer? inactivityTimer;
-  int timeInterval = 10;
+  bool isAutoMoveOn = false;
+  bool isSpellOut = false;
+  Timer? autoMoveTimer;
+  int timeInterval = 5;
+  bool isAnswered = false;
+  bool? selectedAnswer;
 
   @override
   void initState() {
     super.initState();
+    _loadPreferences();
     _speakWordIfEnabled();
+    _startAutoMoveTimer();
   }
 
-  bool getSpellOutPreference(){
-    return SharedPrefsHelper.getBool("spell_out");
+  void _loadPreferences() {
+    setState(() {
+      isAutoMoveOn = SharedPrefsHelper.getBool('auto_move_on', defaultValue: false);
+      isSpellOut = SharedPrefsHelper.getBool('spell_out', defaultValue: false);
+      timeInterval = SharedPrefsHelper.getInt('time_interval', defaultValue: 5);
+    });
   }
 
   void _speakWordIfEnabled() {
-    if (spellOutEnabled) {
+    if (isSpellOut) {
       final wordData = widget.wordList[widget.currentIndex];
       ttsService.speak("${wordData["word"]}");
     }
   }
 
-  void _resetInactivityTimer() {
-    inactivityTimer?.cancel();
+  void _startAutoMoveTimer() {
+    autoMoveTimer?.cancel();
+    if (isAutoMoveOn && !isAnswered) {
+      autoMoveTimer = Timer(Duration(seconds: timeInterval), () {
+        if (mounted && !isAnswered) {
+          _handleSkip(context, widget.currentIndex);
+        }
+      });
+    }
+  }
+
+  void _resetAutoMoveTimer() {
+    autoMoveTimer?.cancel();
+    _startAutoMoveTimer();
   }
 
   @override
   void dispose() {
-    inactivityTimer?.cancel();
+    autoMoveTimer?.cancel();
+    ttsService.stop();
     super.dispose();
   }
   
@@ -140,13 +161,13 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                   Row(
                     children: [
                       Expanded(
-                        child: _buildSettingInfo("Dictate", "1 Time(s)"),
+                        child: _buildSettingInfo("Audio", isSpellOut ? "ON" : "OFF"),
                       ),
                       Expanded(
-                        child: _buildSettingInfo("Interval", "5 Sec(s)"),
+                        child: _buildSettingInfo("Auto Move", isAutoMoveOn ? "ON" : "OFF"),
                       ),
                       Expanded(
-                        child: _buildSettingInfo("Mode", "Practice"),
+                        child: _buildSettingInfo("Timer", "${timeInterval}s"),
                       ),
                     ],
                   ),
@@ -179,56 +200,58 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    "Word",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14.sp,
-                                      color: Themecolor.greyText,
-                                      fontWeight: FontWeight.w500,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      "Word",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14.sp,
+                                        color: Themecolor.greyText,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                     ),
-                                  ),
-                                  SizedBox(height: 8.h),
-                                  Text(
-                                    "${wordData["word"]}",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 24.sp,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black87,
+                                    SizedBox(height: 8.h),
+                                    Text(
+                                      "${wordData["word"]}",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 24.sp,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black87,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                              if (!spellOutEnabled)
-                                ElevatedButton.icon(
-                                  onPressed: () {
-                                    ttsService.speak("${wordData["word"]}");
-                                  },
-                                  icon: Icon(
-                                    Icons.volume_up,
-                                    size: 18.sp,
-                                  ),
-                                  label: Text(
-                                    "Pronounce",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12.sp,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Themecolor.primaryColorPurple,
-                                    foregroundColor: Themecolor.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8.r),
-                                    ),
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 16.w,
-                                      vertical: 8.h,
-                                    ),
+                              SizedBox(width: 12.w),
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  ttsService.speak("${wordData["word"]}");
+                                },
+                                icon: Icon(
+                                  Icons.volume_up,
+                                  size: 18.sp,
+                                ),
+                                label: Text(
+                                  "Pronounce",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12.sp,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Themecolor.primaryColorPurple,
+                                  foregroundColor: Themecolor.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8.r),
+                                  ),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 16.w,
+                                    vertical: 8.h,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -284,13 +307,16 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                           label: option["meanings"]!,
                           isCorrect: option["isCorrect"] == "true",
                           optionIndex: index,
+                          isAnswered: isAnswered,
                           onOptionSelected: () {
-                            _handleOptionSelection(
-                              context,
-                              option["isCorrect"] == "true",
-                              wordData["word"],
-                              wordData["meanings"],
-                            );
+                            if (!isAnswered) {
+                              _handleOptionSelection(
+                                context,
+                                option["isCorrect"] == "true",
+                                wordData["word"],
+                                wordData["meanings"],
+                              );
+                            }
                           },
                         ),
                       );
@@ -299,23 +325,24 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
                     SizedBox(height: 24.h),
                     
                     // Skip Button
-                    TextButton.icon(
-                      onPressed: () {
-                        _handleSkip(context, widget.currentIndex);
-                      },
-                      icon: Icon(
-                        Icons.skip_next,
-                        size: 18.sp,
-                        color: Themecolor.greyText,
-                      ),
-                      label: Text(
-                        "Skip this word",
-                        style: GoogleFonts.poppins(
-                          fontSize: 14.sp,
+                    if (!isAnswered)
+                      TextButton.icon(
+                        onPressed: () {
+                          _handleSkip(context, widget.currentIndex);
+                        },
+                        icon: Icon(
+                          Icons.skip_next,
+                          size: 18.sp,
                           color: Themecolor.greyText,
                         ),
+                        label: Text(
+                          "Skip this word",
+                          style: GoogleFonts.poppins(
+                            fontSize: 14.sp,
+                            color: Themecolor.greyText,
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -482,19 +509,26 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
   }
 
   void _handleSkip(BuildContext context, int currentIndex) {
-    if (currentIndex + 1 < widget.wordList.length) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => WordListPracticePage(
-            db: widget.db,
-            currentIndex: currentIndex + 1,
-            wordList: widget.wordList,
+    autoMoveTimer?.cancel();
+    setState(() {
+      isAnswered = true;
+    });
+    
+    Future.delayed(Duration(milliseconds: 500), () {
+      if (currentIndex + 1 < widget.wordList.length) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => WordListPracticePage(
+              db: widget.db,
+              currentIndex: currentIndex + 1,
+              wordList: widget.wordList,
+            ),
           ),
-        ),
-      );
-    } else {
-      Navigator.of(context).pop();
-    }
+        );
+      } else {
+        _showCompletionDialog();
+      }
+    });
   }
 
   List<Map<String, String>> _generateRandomOptions(
@@ -524,45 +558,118 @@ class _WordListPracticePageState extends State<WordListPracticePage> {
   }
 
   void _handleOptionSelection(BuildContext context, bool isCorrect, String? word, String? meanings) async {
+    // Cancel auto move timer
+    autoMoveTimer?.cancel();
+    
+    setState(() {
+      isAnswered = true;
+      selectedAnswer = isCorrect;
+    });
+
+    // Play TTS for incorrect answers
     if (!isCorrect) {
-      ttsService.speak("$word means $meanings");
-      await Future.delayed(Duration(seconds: 2, milliseconds: 500));
+      try {
+        await ttsService.speak("$word means $meanings");
+        await Future.delayed(Duration(seconds: 3));
+      } catch (e) {
+        print("TTS Error: $e");
+        await Future.delayed(Duration(seconds: 2));
+      }
     }
     
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return _AnimatedCircleDialog(isCorrect: isCorrect);
-      },
-    ).then((_) {
-      _navigateToNextWord();
-    });
+    // Show success/failure animation
+    if (mounted) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        barrierColor: Colors.black54,
+        builder: (BuildContext context) {
+          return _SimpleAnimationDialog(isCorrect: isCorrect);
+        },
+      ).then((_) {
+        if (mounted) {
+          _navigateToNextWord();
+        }
+      });
+    }
   }
 
   void _navigateToNextWord() {
     if (widget.currentIndex + 1 < widget.wordList.length) {
-      setState(() {
-        widget.currentIndex++;
-        _speakWordIfEnabled();
-      });
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => WordListPracticePage(
+            db: widget.db,
+            currentIndex: widget.currentIndex + 1,
+            wordList: widget.wordList,
+          ),
+        ),
+      );
     } else {
-      Navigator.of(context).pop();
+      _showCompletionDialog();
     }
   }
 
-  @override
-  void didUpdateWidget(covariant WordListPracticePage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _speakWordIfEnabled();
+  void _showCompletionDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.r),
+          ),
+          title: Text(
+            'Practice Complete!',
+            style: GoogleFonts.poppins(
+              fontSize: 20.sp,
+              fontWeight: FontWeight.bold,
+              color: Themecolor.green,
+            ),
+          ),
+          content: Text(
+            'Congratulations! You have completed all ${widget.wordList.length} words.',
+            style: GoogleFonts.poppins(
+              fontSize: 14.sp,
+              color: Themecolor.greyText,
+            ),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (context) => MyApp(db: widget.db),
+                  ),
+                  (route) => false,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Themecolor.green,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8.r),
+                ),
+              ),
+              child: Text(
+                'Done',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.white,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 
-class OptionsWidget extends StatefulWidget {
+class OptionsWidget extends StatelessWidget {
   final String label;
   final VoidCallback onOptionSelected;
   final bool isCorrect;
   final int optionIndex;
+  final bool isAnswered;
 
   OptionsWidget({
     super.key,
@@ -570,54 +677,35 @@ class OptionsWidget extends StatefulWidget {
     required this.onOptionSelected,
     required this.isCorrect,
     required this.optionIndex,
+    required this.isAnswered,
   });
 
   @override
-  State<OptionsWidget> createState() => _OptionsWidgetState();
-}
-
-class _OptionsWidgetState extends State<OptionsWidget> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _startInactivityTimer();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _startInactivityTimer() async {
-    int timeInterval = SharedPrefsHelper.getInt("time_interval");
-    _timer = Timer(Duration(seconds: timeInterval), () {
-      if (mounted) {
-        widget.onOptionSelected();
-      }
-    });
-  }
-
-  void _handleUserInteraction() {
-    _timer?.cancel();
-    widget.onOptionSelected();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    Color? backgroundColor;
+    Color? borderColor;
+    
+    if (isAnswered) {
+      if (isCorrect) {
+        backgroundColor = Themecolor.green.withOpacity(0.1);
+        borderColor = Themecolor.green;
+      } else {
+        backgroundColor = Themecolor.red.withOpacity(0.1);
+        borderColor = Themecolor.red;
+      }
+    }
+
     return InkWell(
-      onTap: _handleUserInteraction,
+      onTap: isAnswered ? null : onOptionSelected,
       borderRadius: BorderRadius.circular(12.r),
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.all(20.w),
         decoration: BoxDecoration(
-          color: Themecolor.white,
+          color: backgroundColor ?? Themecolor.white,
           borderRadius: BorderRadius.circular(12.r),
           border: Border.all(
-            color: Themecolor.borderColor,
+            color: borderColor ?? Themecolor.borderColor,
             width: 1.w,
           ),
           boxShadow: [
@@ -634,16 +722,16 @@ class _OptionsWidgetState extends State<OptionsWidget> {
               width: 32.w,
               height: 32.h,
               decoration: BoxDecoration(
-                color: Themecolor.primaryColorPurple.withOpacity(0.1),
+                color: (borderColor ?? Themecolor.primaryColorPurple).withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8.r),
               ),
               child: Center(
                 child: Text(
-                  String.fromCharCode(65 + widget.optionIndex), // A, B, C, D
+                  String.fromCharCode(65 + optionIndex), // A, B, C, D
                   style: GoogleFonts.poppins(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.bold,
-                    color: Themecolor.primaryColorPurple,
+                    color: borderColor ?? Themecolor.primaryColorPurple,
                   ),
                 ),
               ),
@@ -651,7 +739,7 @@ class _OptionsWidgetState extends State<OptionsWidget> {
             SizedBox(width: 16.w),
             Expanded(
               child: Text(
-                widget.label,
+                label,
                 style: GoogleFonts.poppins(
                   fontSize: 16.sp,
                   color: Colors.black87,
@@ -659,6 +747,18 @@ class _OptionsWidgetState extends State<OptionsWidget> {
                 ),
               ),
             ),
+            if (isAnswered && isCorrect)
+              Icon(
+                Icons.check_circle,
+                color: Themecolor.green,
+                size: 24.sp,
+              )
+            else if (isAnswered && !isCorrect)
+              Icon(
+                Icons.cancel,
+                color: Themecolor.red,
+                size: 24.sp,
+              ),
           ],
         ),
       ),
@@ -666,49 +766,87 @@ class _OptionsWidgetState extends State<OptionsWidget> {
   }
 }
 
-class _AnimatedCircleDialog extends StatefulWidget {
+class _SimpleAnimationDialog extends StatefulWidget {
   final bool isCorrect;
 
-  const _AnimatedCircleDialog({required this.isCorrect});
+  const _SimpleAnimationDialog({required this.isCorrect});
 
   @override
-  State<_AnimatedCircleDialog> createState() => _AnimatedCircleDialogState();
+  State<_SimpleAnimationDialog> createState() => _SimpleAnimationDialogState();
 }
 
-class _AnimatedCircleDialogState extends State<_AnimatedCircleDialog>
+class _SimpleAnimationDialogState extends State<_SimpleAnimationDialog>
     with SingleTickerProviderStateMixin {
-  double _opacity = 0.0;
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+  late Animation<double> _opacityAnimation;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(Duration.zero, () {
-      setState(() {
-        _opacity = 1.0;
-      });
-    });
+    _controller = AnimationController(
+      duration: Duration(milliseconds: 1500),
+      vsync: this,
+    );
 
-    Future.delayed(Duration(seconds: 2), () {
-      setState(() {
-        _opacity = 0.0;
-      });
-    });
+    _scaleAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _controller,
+      curve: Curves.elasticOut,
+    ));
 
-    Future.delayed(Duration(seconds: 1), () {
-      Navigator.of(context).pop();
+    _opacityAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _controller,
+      curve: Interval(0.0, 0.5),
+    ));
+
+    _controller.forward();
+
+    // Auto dismiss after animation
+    Timer(Duration(milliseconds: 2000), () {
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: AnimatedOpacity(
-        opacity: _opacity,
-        duration: Duration(milliseconds: 100),
-        child: Lottie.asset(
-          widget.isCorrect ? 'assets/success_animation.json' : "assets/failure_animation.json",
-          height: 200.h,
-        ),
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          return Transform.scale(
+            scale: _scaleAnimation.value,
+            child: Opacity(
+              opacity: _opacityAnimation.value,
+              child: Container(
+                width: 120.w,
+                height: 120.h,
+                decoration: BoxDecoration(
+                  color: widget.isCorrect ? Themecolor.green : Themecolor.red,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  widget.isCorrect ? Icons.check : Icons.close,
+                  color: Colors.white,
+                  size: 60.sp,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
