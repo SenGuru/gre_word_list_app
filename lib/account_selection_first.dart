@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/account_selection_second.dart';
 import 'package:gre_word_list_app/database_helper.dart';
+import 'package:gre_word_list_app/progress_service.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 
 class AccountSelectionFirstStage extends StatelessWidget {
@@ -245,8 +246,8 @@ class WordSetCard extends StatelessWidget {
                   Expanded(
                     child: _buildStatItem(
                       "Completed",
-                      FutureBuilder<int>(
-                        future: db.getFinishedWordsInSetCount(number + 1),
+                      FutureBuilder<Map<String, int>>(
+                        future: ProgressService.getSetProgressCounts(number + 1),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState == ConnectionState.waiting) {
                             return Text(
@@ -258,8 +259,9 @@ class WordSetCard extends StatelessWidget {
                               ),
                             );
                           }
+                          final counts = snapshot.data ?? {};
                           return Text(
-                            "${snapshot.data ?? 0}",
+                            "${counts['mastered'] ?? 0}",
                             style: GoogleFonts.poppins(
                               fontSize: 16.sp,
                               fontWeight: FontWeight.bold,
@@ -273,8 +275,8 @@ class WordSetCard extends StatelessWidget {
                   Expanded(
                     child: _buildStatItem(
                       "Remaining",
-                      FutureBuilder<int>(
-                        future: db.getRemainingWordsInSetCount(number + 1),
+                      FutureBuilder<Map<String, int>>(
+                        future: ProgressService.getSetProgressCounts(number + 1),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState == ConnectionState.waiting) {
                             return Text(
@@ -286,8 +288,9 @@ class WordSetCard extends StatelessWidget {
                               ),
                             );
                           }
+                          final counts = snapshot.data ?? {};
                           return Text(
-                            "${snapshot.data ?? 0}",
+                            "${counts['remaining'] ?? 0}",
                             style: GoogleFonts.poppins(
                               fontSize: 16.sp,
                               fontWeight: FontWeight.bold,

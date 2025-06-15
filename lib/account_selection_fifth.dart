@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:gre_word_list_app/database_helper.dart';
 import 'package:gre_word_list_app/main.dart';
+import 'package:gre_word_list_app/progress_service.dart';
 import 'package:gre_word_list_app/themecolor.dart';
 import 'package:gre_word_list_app/word_list_practice_page.dart';
 
@@ -325,16 +326,133 @@ class AccountSelectionFifthStage extends StatelessWidget {
                   flex: 2,
                   child: ElevatedButton(
                     onPressed: () async {
-                      final wordList = await _getWordListBasedOnSelection();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => WordListPracticePage(
-                            db: db,
-                            currentIndex: 0,
-                            wordList: wordList,
-                          ),
-                        ),
+                      // Show loading while getting word list
+                      showDialog(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (BuildContext context) {
+                          return Center(
+                            child: Container(
+                              padding: EdgeInsets.all(20.w),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12.r),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CircularProgressIndicator(),
+                                  SizedBox(height: 16.h),
+                                  Text(
+                                    'Preparing your words...',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14.sp,
+                                      color: Themecolor.greyText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       );
+
+                      try {
+                        final wordList = await _getWordListBasedOnSelection();
+                        
+                        // Close loading dialog
+                        Navigator.pop(context);
+                        
+                        if (wordList.isEmpty) {
+                          // Show error dialog if no words found
+                          showDialog(
+                            context: context,
+                            builder: (BuildContext context) {
+                              return AlertDialog(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16.r),
+                                ),
+                                title: Text(
+                                  'No Words Found',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 20.sp,
+                                    fontWeight: FontWeight.bold,
+                                    color: Themecolor.orange,
+                                  ),
+                                ),
+                                content: Text(
+                                  'No ${wordlistType.toLowerCase()} words found in Set ${setNumber + 1}. Try selecting a different word list type or practice other words first.',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14.sp,
+                                    color: Themecolor.greyText,
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    child: Text(
+                                      'Change Selection',
+                                      style: GoogleFonts.poppins(
+                                        color: Themecolor.primaryColorPurple,
+                                      ),
+                                    ),
+                                  ),
+                                  ElevatedButton(
+                                    onPressed: () async {
+                                      Navigator.pop(context);
+                                      // Fallback to all words
+                                      final allWords = await db.getWordsBySet(setNumber + 1);
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (context) => WordListPracticePage(
+                                            db: db,
+                                            currentIndex: 0,
+                                            wordList: allWords,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Themecolor.orange,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8.r),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Practice All Words',
+                                      style: GoogleFonts.poppins(
+                                        color: Themecolor.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        } else {
+                          // Navigate to practice with filtered words
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => WordListPracticePage(
+                                db: db,
+                                currentIndex: 0,
+                                wordList: wordList,
+                              ),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        // Close loading dialog if still open
+                        Navigator.pop(context);
+                        
+                        // Show error message
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Error loading words. Please try again.'),
+                            backgroundColor: Themecolor.red,
+                          ),
+                        );
+                      }
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Themecolor.primaryColorPurple,
@@ -375,34 +493,83 @@ class AccountSelectionFifthStage extends StatelessWidget {
   Future<List<Map<String, String>>> _getWordListBasedOnSelection() async {
     List<Map<String, String>> wordList = [];
     
-    // Get words based on type
-    switch (wordlistType.toLowerCase()) {
-      case 'all':
-        wordList = await db.getWordsBySet(setNumber + 1);
-        break;
-      case 'known':
-      case 'unknown':
-      case 'wrong':
-      case 'bookmarked':
-        // For now, fallback to all words since progress service integration
-        // would require more complex filtering
-        wordList = await db.getWordsBySet(setNumber + 1);
-        break;
-      default:
-        wordList = await db.getWordsBySet(setNumber + 1);
+    try {
+      print('Getting words for: wordlistType=$wordlistType, setNumber=${setNumber + 1}, listOrder=$listOrder');
+      
+      // Get words based on type using ProgressService for filtering
+      switch (wordlistType.toLowerCase()) {
+        case 'all':
+          wordList = await db.getWordsBySet(setNumber + 1);
+          print('All words: ${wordList.length} found');
+          break;
+        case 'known':
+          // Get words that are mastered
+          final filteredWords = await ProgressService.getFilteredWords(setNumber + 1, 'known');
+          wordList = filteredWords.map((word) => {
+            'word': word['word'] as String,
+            'meanings': word['meanings'] as String,
+          }).toList();
+          print('Known words: ${wordList.length} found');
+          break;
+        case 'unknown':
+          // Get words that are unseen or new
+          final filteredWords = await ProgressService.getFilteredWords(setNumber + 1, 'unknown');
+          wordList = filteredWords.map((word) => {
+            'word': word['word'] as String,
+            'meanings': word['meanings'] as String,
+          }).toList();
+          print('Unknown words: ${wordList.length} found');
+          break;
+        case 'wrong':
+          // Get words that were answered incorrectly
+          final filteredWords = await ProgressService.getFilteredWords(setNumber + 1, 'wrong');
+          wordList = filteredWords.map((word) => {
+            'word': word['word'] as String,
+            'meanings': word['meanings'] as String,
+          }).toList();
+          print('Wrong words: ${wordList.length} found');
+          break;
+        case 'bookmarked':
+          // Get bookmarked words
+          final filteredWords = await ProgressService.getFilteredWords(setNumber + 1, 'bookmarked');
+          wordList = filteredWords.map((word) => {
+            'word': word['word'] as String,
+            'meanings': word['meanings'] as String,
+          }).toList();
+          print('Bookmarked words: ${wordList.length} found');
+          break;
+        default:
+          wordList = await db.getWordsBySet(setNumber + 1);
+          print('Default words: ${wordList.length} found');
+      }
+      
+      print('Word filtering result: ${wordlistType} - ${wordList.length} words found');
+      
+      // If no words found after filtering, show a message but still return empty list
+      if (wordList.isEmpty) {
+        print('No words found for filter: $wordlistType in set ${setNumber + 1}');
+      }
+      
+    } catch (e) {
+      print('Error filtering words: $e');
+      // Fallback to all words if filtering fails
+      wordList = await db.getWordsBySet(setNumber + 1);
     }
     
-    // Apply ordering
+    // Apply ordering based on selected order
     switch (listOrder.toLowerCase()) {
       case 'random':
         wordList.shuffle();
+        print('Applied Random ordering: ${wordList.take(3).map((w) => w['word']).join(', ')}...');
         break;
       case 'alphabetical':
-        wordList.sort((a, b) => a['word']!.compareTo(b['word']!));
+        wordList.sort((a, b) => a['word']!.toLowerCase().compareTo(b['word']!.toLowerCase()));
+        print('Applied Alphabetical ordering: ${wordList.take(3).map((w) => w['word']).join(', ')}...');
         break;
       case 'sequential':
       default:
-        // Keep original order
+        // Keep original database order
+        print('Applied Sequential ordering: ${wordList.take(3).map((w) => w['word']).join(', ')}...');
         break;
     }
     

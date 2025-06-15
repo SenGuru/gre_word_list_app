@@ -103,7 +103,7 @@ class AccountSelectionThirdStage extends StatelessWidget {
               children: [
                 OrderSelectorWidget(
                   label: "Sequential",
-                  description: "Words in their original order from the set",
+                  description: "Words in their original order from the database",
                   icon: Icons.format_list_numbered,
                   color: Themecolor.green,
                   db: db,
@@ -113,7 +113,7 @@ class AccountSelectionThirdStage extends StatelessWidget {
                 SizedBox(height: 12.h),
                 OrderSelectorWidget(
                   label: "Random",
-                  description: "Mix up the word order for varied practice",
+                  description: "Shuffle words for varied practice experience",
                   icon: Icons.shuffle,
                   color: Themecolor.orange,
                   db: db,
@@ -123,7 +123,7 @@ class AccountSelectionThirdStage extends StatelessWidget {
                 SizedBox(height: 12.h),
                 OrderSelectorWidget(
                   label: "Alphabetical",
-                  description: "Words sorted alphabetically A to Z",
+                  description: "Words sorted alphabetically from A to Z",
                   icon: Icons.sort_by_alpha,
                   color: Themecolor.primaryColorPurple,
                   db: db,

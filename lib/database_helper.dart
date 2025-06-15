@@ -286,49 +286,124 @@ class WordDatabase {
     // Ensure tables exist
     await _createProgressTables(db, 3);
     
-    String whereClause = 'w.setnumber = ?';
-    List<dynamic> whereArgs = [setNumber];
+    String query = '';
+    List<dynamic> queryArgs = [];
 
     switch (filter.toLowerCase()) {
       case 'known':
-        whereClause += ' AND p.status = ?';
-        whereArgs.addAll([userId, userId, userId, 'mastered']);
+        // Words that are mastered
+        query = '''
+          SELECT 
+            w.word,
+            w.meanings,
+            w.setnumber,
+            COALESCE(p.status, 'unseen') as status,
+            COALESCE(p.attempts, 0) as attempts,
+            COALESCE(p.correct_attempts, 0) as correct_attempts,
+            CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
+            n.note as user_note
+          FROM wordlist w
+          LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+          LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+          LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
+          WHERE w.setnumber = ? AND p.status = 'mastered'
+          ORDER BY w.word
+        ''';
+        queryArgs = [userId, userId, userId, setNumber];
         break;
+        
       case 'unknown':
-        whereClause += ' AND (p.status IS NULL OR p.status = ?)';
-        whereArgs.addAll([userId, userId, userId, 'unseen']);
+        // Words that are unseen (no progress record) or marked as unseen
+        query = '''
+          SELECT 
+            w.word,
+            w.meanings,
+            w.setnumber,
+            COALESCE(p.status, 'unseen') as status,
+            COALESCE(p.attempts, 0) as attempts,
+            COALESCE(p.correct_attempts, 0) as correct_attempts,
+            CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
+            n.note as user_note
+          FROM wordlist w
+          LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+          LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+          LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
+          WHERE w.setnumber = ? AND (p.status IS NULL OR p.status = 'unseen')
+          ORDER BY w.word
+        ''';
+        queryArgs = [userId, userId, userId, setNumber];
         break;
+        
       case 'wrong':
-        whereClause += ' AND p.status = ?';
-        whereArgs.addAll([userId, userId, userId, 'incorrect']);
+        // Words that were answered incorrectly
+        query = '''
+          SELECT 
+            w.word,
+            w.meanings,
+            w.setnumber,
+            COALESCE(p.status, 'unseen') as status,
+            COALESCE(p.attempts, 0) as attempts,
+            COALESCE(p.correct_attempts, 0) as correct_attempts,
+            CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
+            n.note as user_note
+          FROM wordlist w
+          INNER JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+          LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+          LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
+          WHERE w.setnumber = ? AND p.status = 'incorrect'
+          ORDER BY w.word
+        ''';
+        queryArgs = [userId, userId, userId, setNumber];
         break;
+        
       case 'bookmarked':
-        whereClause += ' AND b.word IS NOT NULL';
-        whereArgs.addAll([userId, userId, userId]);
+        // Words that are bookmarked
+        query = '''
+          SELECT 
+            w.word,
+            w.meanings,
+            w.setnumber,
+            COALESCE(p.status, 'unseen') as status,
+            COALESCE(p.attempts, 0) as attempts,
+            COALESCE(p.correct_attempts, 0) as correct_attempts,
+            CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
+            n.note as user_note
+          FROM wordlist w
+          INNER JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+          LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+          LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
+          WHERE w.setnumber = ?
+          ORDER BY w.word
+        ''';
+        queryArgs = [userId, userId, userId, setNumber];
         break;
+        
       default: // 'all'
-        whereArgs.addAll([userId, userId, userId]);
+        query = '''
+          SELECT 
+            w.word,
+            w.meanings,
+            w.setnumber,
+            COALESCE(p.status, 'unseen') as status,
+            COALESCE(p.attempts, 0) as attempts,
+            COALESCE(p.correct_attempts, 0) as correct_attempts,
+            CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
+            n.note as user_note
+          FROM wordlist w
+          LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
+          LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
+          LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
+          WHERE w.setnumber = ?
+          ORDER BY w.word
+        ''';
+        queryArgs = [userId, userId, userId, setNumber];
         break;
     }
 
-    final result = await db.rawQuery('''
-      SELECT 
-        w.word,
-        w.meanings,
-        w.setnumber,
-        COALESCE(p.status, 'unseen') as status,
-        COALESCE(p.attempts, 0) as attempts,
-        COALESCE(p.correct_attempts, 0) as correct_attempts,
-        CASE WHEN b.word IS NOT NULL THEN 1 ELSE 0 END as is_bookmarked,
-        n.note as user_note
-      FROM wordlist w
-      LEFT JOIN user_word_progress p ON w.word = p.word AND p.user_id = ?
-      LEFT JOIN user_bookmarks b ON w.word = b.word AND b.user_id = ?
-      LEFT JOIN user_word_notes n ON w.word = n.word AND n.user_id = ?
-      WHERE $whereClause
-      ORDER BY w.word
-    ''', whereArgs);
-
+    final result = await db.rawQuery(query, queryArgs);
+    
+    print('Filtering query for $filter in set $setNumber returned ${result.length} words');
+    
     return result.map((row) => Map<String, dynamic>.from(row)).toList();
   }
 

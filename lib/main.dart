@@ -65,10 +65,13 @@ class MyApp extends StatelessWidget {
               final needsOnboarding = appState['needsOnboarding'] ?? false;
               
               if (!isLoggedIn) {
+                // Not logged in -> Landing Page
                 return LandingPage();
               } else if (needsOnboarding) {
+                // Logged in but new user -> Onboarding
                 return OnboardingFlow(db: db);
               } else {
+                // Logged in existing user -> Main App
                 return MainHomePage(db: db);
               }
             },
@@ -84,7 +87,32 @@ class MyApp extends StatelessWidget {
     bool needsOnboarding = false;
     
     if (isLoggedIn) {
-      needsOnboarding = await AuthService.needsOnboarding();
+      // Only check onboarding for logged in users
+      // Check if onboarding was completed
+      final onboardingCompleted = SharedPrefsHelper.getBool('onboarding_completed', defaultValue: false);
+      
+      if (!onboardingCompleted) {
+        // Check if this is a newly registered user (created within last 10 minutes)
+        final user = await AuthService.getCurrentUser();
+        if (user != null) {
+          final userCreatedAt = user['createdAt'] as String?;
+          if (userCreatedAt != null) {
+            try {
+              final createdDate = DateTime.parse(userCreatedAt);
+              final now = DateTime.now();
+              final isNewUser = now.difference(createdDate).inMinutes < 10;
+              
+              needsOnboarding = isNewUser;
+            } catch (e) {
+              // If date parsing fails, assume they need onboarding if it wasn't completed
+              needsOnboarding = true;
+            }
+          } else {
+            // No creation date, check onboarding completion
+            needsOnboarding = true;
+          }
+        }
+      }
     }
     
     return {

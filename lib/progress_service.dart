@@ -89,9 +89,18 @@ class ProgressService {
   ) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return [];
+      if (userId == null) {
+        print('No user logged in for filtering words');
+        return [];
+      }
 
-      return await _db.getFilteredWords(setNumber, userId, filter);
+      print('Filtering words for user $userId, set $setNumber, filter: $filter');
+      
+      final filteredWords = await _db.getFilteredWords(setNumber, userId, filter);
+      
+      print('Filtered words result: ${filteredWords.length} words found');
+      
+      return filteredWords;
     } catch (e) {
       print('Error getting filtered words: $e');
       return [];
