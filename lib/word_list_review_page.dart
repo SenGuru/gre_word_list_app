@@ -27,11 +27,9 @@ class WordListReviewPage extends StatefulWidget {
 
 class _WordListReviewPageState extends State<WordListReviewPage> {
   final TTSService ttsService = TTSService();
-  final TextEditingController _noteController = TextEditingController();
   String? currentNote;
   bool isBookmarked = false;
-  bool isLoadingNote = true;
-  bool isLoadingBookmark = true;
+  bool isLoading = false;
   
   @override
   void initState() {
@@ -41,79 +39,62 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
 
   @override
   void dispose() {
-    _noteController.dispose();
     ttsService.stop();
     super.dispose();
   }
 
   Future<void> _loadWordData() async {
+    if (!mounted) return;
+    
     final wordData = widget.wordList[widget.currentIndex];
     final word = wordData["word"]!;
     
     setState(() {
-      isLoadingNote = true;
-      isLoadingBookmark = true;
+      isLoading = true;
     });
 
-    // Load note
-    final note = await ProgressService.getWordNote(word);
-    setState(() {
-      currentNote = note;
-      _noteController.text = note ?? '';
-      isLoadingNote = false;
-    });
-
-    // Load bookmark status
-    final bookmarkStatus = await ProgressService.isWordBookmarked(word);
-    setState(() {
-      isBookmarked = bookmarkStatus;
-      isLoadingBookmark = false;
-    });
-  }
-
-  Future<void> _saveNote() async {
-    final wordData = widget.wordList[widget.currentIndex];
-    final word = wordData["word"]!;
-    final noteText = _noteController.text.trim();
-    
-    if (noteText.isEmpty) {
-      // Delete note if empty
-      await ProgressService.deleteWordNote(word);
-      setState(() {
-        currentNote = null;
-      });
-      _showMessage('Note deleted');
-    } else {
-      // Save note
-      final success = await ProgressService.saveWordNote(word, noteText);
-      if (success) {
+    try {
+      // Load note and bookmark in parallel
+      final results = await Future.wait([
+        ProgressService.getWordNote(word),
+        ProgressService.isWordBookmarked(word),
+      ]);
+      
+      if (mounted) {
         setState(() {
-          currentNote = noteText;
+          currentNote = results[0] as String?;
+          isBookmarked = results[1] as bool;
+          isLoading = false;
         });
-        _showMessage('Note saved successfully');
-      } else {
-        _showMessage('Failed to save note', isError: true);
+      }
+    } catch (e) {
+      print('Error loading word data: $e');
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
       }
     }
-    Navigator.pop(context);
   }
 
   Future<void> _toggleBookmark() async {
+    if (!mounted) return;
+    
     final wordData = widget.wordList[widget.currentIndex];
     final word = wordData["word"]!;
     
     final success = await ProgressService.toggleBookmark(word);
-    if (success) {
+    if (success && mounted) {
       setState(() {
         isBookmarked = !isBookmarked;
       });
       _showMessage(isBookmarked ? 'Word bookmarked!' : 'Bookmark removed');
-    } else {
-      _showMessage('Failed to update bookmark', isError: true);
     }
   }
 
   void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -182,53 +163,27 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                       width: 1.w,
                     ),
                   ),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildProgressInfo(
-                            "Word",
-                            "${widget.currentIndex + 1} / ${widget.wordList.length}",
-                            Icons.book,
-                          ),
-                        ),
-                        Container(
-                          width: 1.w,
-                          height: 40.h,
-                          margin: EdgeInsets.symmetric(horizontal: 8.w),
-                          color: Themecolor.white.withOpacity(0.3),
-                        ),
-                        Expanded(
-                          child: _buildProgressInfo(
-                            "Set",
-                            "Set ${widget.setNumber + 1}",
-                            Icons.collections_bookmark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                
-                SizedBox(height: 16.h),
-                
-                // Status indicators
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-                  decoration: BoxDecoration(
-                    color: Themecolor.white.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12.r),
-                  ),
                   child: Row(
                     children: [
                       Expanded(
-                        child: _buildSettingInfo("Mode", "Review"),
+                        child: _buildProgressInfo(
+                          "Word",
+                          "${widget.currentIndex + 1} / ${widget.wordList.length}",
+                          Icons.book,
+                        ),
+                      ),
+                      Container(
+                        width: 1.w,
+                        height: 40.h,
+                        margin: EdgeInsets.symmetric(horizontal: 8.w),
+                        color: Themecolor.white.withOpacity(0.3),
                       ),
                       Expanded(
-                        child: _buildSettingInfo("Notes", currentNote != null ? "✓" : "—"),
-                      ),
-                      Expanded(
-                        child: _buildSettingInfo("Bookmark", isBookmarked ? "★" : "☆"),
+                        child: _buildProgressInfo(
+                          "Set",
+                          "Set ${widget.setNumber + 1}",
+                          Icons.collections_bookmark,
+                        ),
                       ),
                     ],
                   ),
@@ -264,70 +219,51 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                         ),
                       ],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    "Word",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14.sp,
-                                      color: Themecolor.greyText,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  SizedBox(height: 8.h),
-                                  Text(
-                                    "${wordData["word"]}",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 28.sp,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black87,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(width: 12.w),
-                            Expanded(
-                              flex: 2,
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  ttsService.speak("${wordData["word"]}");
-                                },
-                                icon: Icon(
-                                  Icons.volume_up,
-                                  size: 16.sp,
-                                ),
-                                label: Text(
-                                  "Pronounce",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12.sp,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Themecolor.primaryColorPurple,
-                                  foregroundColor: Themecolor.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12.r),
-                                  ),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 12.w,
-                                    vertical: 10.h,
-                                  ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Word",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14.sp,
+                                  color: Themecolor.greyText,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
+                              SizedBox(height: 8.h),
+                              Text(
+                                "${wordData["word"]}",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 28.sp,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            ttsService.speak("${wordData["word"]}");
+                          },
+                          icon: Icon(Icons.volume_up, size: 16.sp),
+                          label: Text(
+                            "Pronounce",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ],
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Themecolor.primaryColorPurple,
+                            foregroundColor: Themecolor.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -405,7 +341,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                   
                   SizedBox(height: 20.h),
                   
-                  // Notes Card
+                  // Notes Card - Simplified Version
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(24.w),
@@ -451,14 +387,26 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                               ),
                             ),
                             Spacer(),
-                            IconButton(
-                              onPressed: () {
-                                _showNoteEditDialog();
-                              },
-                              icon: Icon(
-                                Icons.edit_outlined,
-                                color: Themecolor.orange,
-                                size: 20.sp,
+                            ElevatedButton.icon(
+                              onPressed: () => _showSimpleNoteDialog(),
+                              icon: Icon(Icons.edit, size: 16.sp),
+                              label: Text(
+                                currentNote?.isNotEmpty == true ? 'Edit' : 'Add',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Themecolor.orange,
+                                foregroundColor: Themecolor.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8.r),
+                                ),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12.w,
+                                  vertical: 8.h,
+                                ),
                               ),
                             ),
                           ],
@@ -471,7 +419,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                             color: Color(0xffF8F9FA),
                             borderRadius: BorderRadius.circular(12.r),
                           ),
-                          child: isLoadingNote
+                          child: isLoading
                               ? Center(
                                   child: SizedBox(
                                     width: 20.w,
@@ -484,7 +432,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                                 )
                               : Text(
                                   currentNote?.isEmpty ?? true
-                                      ? "Tap the edit icon to add your personal notes and memory tricks for this word..."
+                                      ? "Tap 'Add' to create your personal notes for this word..."
                                       : currentNote!,
                                   style: GoogleFonts.poppins(
                                     fontSize: 14.sp,
@@ -509,20 +457,11 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: isLoadingBookmark ? null : _toggleBookmark,
-                          icon: isLoadingBookmark
-                              ? SizedBox(
-                                  width: 18.w,
-                                  height: 18.h,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.w,
-                                    color: Themecolor.primaryColorPurple,
-                                  ),
-                                )
-                              : Icon(
-                                  isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                                  size: 18.sp,
-                                ),
+                          onPressed: _toggleBookmark,
+                          icon: Icon(
+                            isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                            size: 18.sp,
+                          ),
                           label: Text(
                             isBookmarked ? "Bookmarked" : "Bookmark",
                             style: GoogleFonts.poppins(
@@ -551,18 +490,18 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () {
-                            // Navigate to practice mode with just this word
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text('Practice mode coming soon!'),
                                 backgroundColor: Themecolor.orange,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8.r),
+                                ),
                               ),
                             );
                           },
-                          icon: Icon(
-                            Icons.quiz_outlined,
-                            size: 18.sp,
-                          ),
+                          icon: Icon(Icons.quiz_outlined, size: 18.sp),
                           label: Text(
                             "Practice",
                             style: GoogleFonts.poppins(
@@ -572,10 +511,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                           ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Themecolor.orange,
-                            side: BorderSide(
-                              color: Themecolor.orange,
-                              width: 1.w,
-                            ),
+                            side: BorderSide(color: Themecolor.orange, width: 1.w),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12.r),
                             ),
@@ -596,15 +532,11 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
             decoration: BoxDecoration(
               color: Themecolor.white,
               border: Border(
-                top: BorderSide(
-                  color: Themecolor.borderColor,
-                  width: 1.w,
-                ),
+                top: BorderSide(color: Themecolor.borderColor, width: 1.w),
               ),
             ),
             child: Row(
               children: [
-                // Previous Button
                 if (widget.currentIndex > 0)
                   Expanded(
                     child: OutlinedButton.icon(
@@ -614,10 +546,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                         });
                         _loadWordData();
                       },
-                      icon: Icon(
-                        Icons.arrow_back,
-                        size: 18.sp,
-                      ),
+                      icon: Icon(Icons.arrow_back, size: 18.sp),
                       label: Text(
                         "Previous",
                         style: GoogleFonts.poppins(
@@ -627,10 +556,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Themecolor.greyText,
-                        side: BorderSide(
-                          color: Themecolor.greyText,
-                          width: 1.w,
-                        ),
+                        side: BorderSide(color: Themecolor.greyText, width: 1.w),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12.r),
                         ),
@@ -641,13 +567,10 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                 
                 if (widget.currentIndex > 0) SizedBox(width: 16.w),
                 
-                // Next/Finish Button
                 Expanded(
                   flex: widget.currentIndex == 0 ? 1 : 2,
                   child: ElevatedButton.icon(
-                    onPressed: () {
-                      _navigateToNextWord(context);
-                    },
+                    onPressed: _navigateToNextWord,
                     icon: Icon(
                       widget.currentIndex + 1 < widget.wordList.length
                           ? Icons.arrow_forward
@@ -685,11 +608,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
   Widget _buildProgressInfo(String label, String value, IconData icon) {
     return Column(
       children: [
-        Icon(
-          icon,
-          color: Themecolor.white,
-          size: 24.sp,
-        ),
+        Icon(icon, color: Themecolor.white, size: 24.sp),
         SizedBox(height: 8.h),
         Text(
           label,
@@ -712,130 +631,39 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
     );
   }
 
-  Widget _buildSettingInfo(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.poppins(
-            color: Themecolor.white.withOpacity(0.7),
-            fontSize: 10.sp,
-            fontWeight: FontWeight.w500,
-          ),
+  // Simplified note dialog that creates a completely new screen
+  void _showSimpleNoteDialog() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => SimpleNoteEditPage(
+          word: widget.wordList[widget.currentIndex]["word"]!,
+          initialNote: currentNote ?? '',
+          onNoteSaved: (String? newNote) {
+            // Update the note when we come back
+            if (mounted) {
+              setState(() {
+                currentNote = newNote;
+              });
+              if (newNote?.isNotEmpty == true) {
+                _showMessage('Note saved successfully');
+              } else {
+                _showMessage('Note deleted');
+              }
+            }
+          },
         ),
-        SizedBox(height: 4.h),
-        Text(
-          value,
-          style: GoogleFonts.poppins(
-            color: Themecolor.white,
-            fontSize: 12.sp,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  void _showNoteEditDialog() {
-    _noteController.text = currentNote ?? '';
-    
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.r),
-          ),
-          title: Text(
-            'Edit Note',
-            style: GoogleFonts.poppins(
-              fontSize: 20.sp,
-              fontWeight: FontWeight.bold,
-              color: Themecolor.orange,
-            ),
-          ),
-          content: Container(
-            width: double.maxFinite,
-            child: TextField(
-              controller: _noteController,
-              maxLines: 5,
-              decoration: InputDecoration(
-                hintText: 'Add your personal notes, memory tricks, or examples...',
-                hintStyle: GoogleFonts.poppins(
-                  fontSize: 14.sp,
-                  color: Themecolor.greyText,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                  borderSide: BorderSide(color: Themecolor.borderColor),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                  borderSide: BorderSide(
-                    color: Themecolor.orange,
-                    width: 2.w,
-                  ),
-                ),
-                contentPadding: EdgeInsets.all(16.w),
-              ),
-              style: GoogleFonts.poppins(
-                fontSize: 14.sp,
-                color: Colors.black87,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(
-                'Cancel',
-                style: GoogleFonts.poppins(
-                  color: Themecolor.greyText,
-                ),
-              ),
-            ),
-            if (currentNote != null && currentNote!.isNotEmpty)
-              TextButton(
-                onPressed: () {
-                  _noteController.clear();
-                  _saveNote();
-                },
-                child: Text(
-                  'Delete',
-                  style: GoogleFonts.poppins(
-                    color: Themecolor.red,
-                  ),
-                ),
-              ),
-            ElevatedButton(
-              onPressed: _saveNote,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Themecolor.orange,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-              ),
-              child: Text(
-                'Save',
-                style: GoogleFonts.poppins(
-                  color: Themecolor.white,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _navigateToNextWord(BuildContext context) {
+  void _navigateToNextWord() {
     if (widget.currentIndex + 1 < widget.wordList.length) {
       setState(() {
         widget.currentIndex++;
       });
       _loadWordData();
     } else {
-      // Show completion dialog or navigate back
+      // Show completion dialog
       showDialog(
         context: context,
         builder: (BuildContext context) {
@@ -863,7 +691,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                 onPressed: () {
                   Navigator.pop(context);
                   setState(() {
-                    widget.currentIndex = 0; // Reset to first word
+                    widget.currentIndex = 0;
                   });
                   _loadWordData();
                 },
@@ -891,9 +719,7 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
                 ),
                 child: Text(
                   'Done',
-                  style: GoogleFonts.poppins(
-                    color: Themecolor.white,
-                  ),
+                  style: GoogleFonts.poppins(color: Themecolor.white),
                 ),
               ),
             ],
@@ -901,5 +727,192 @@ class _WordListReviewPageState extends State<WordListReviewPage> {
         },
       );
     }
+  }
+}
+
+// Separate page for note editing to avoid widget conflicts
+class SimpleNoteEditPage extends StatefulWidget {
+  final String word;
+  final String initialNote;
+  final Function(String?) onNoteSaved;
+
+  const SimpleNoteEditPage({
+    super.key,
+    required this.word,
+    required this.initialNote,
+    required this.onNoteSaved,
+  });
+
+  @override
+  State<SimpleNoteEditPage> createState() => _SimpleNoteEditPageState();
+}
+
+class _SimpleNoteEditPageState extends State<SimpleNoteEditPage> {
+  late TextEditingController _noteController;
+  bool isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _noteController = TextEditingController(text: widget.initialNote);
+  }
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveNote() async {
+    if (isSaving) return;
+    
+    setState(() {
+      isSaving = true;
+    });
+
+    final noteText = _noteController.text.trim();
+    bool success = false;
+
+    try {
+      if (noteText.isEmpty) {
+        success = await ProgressService.deleteWordNote(widget.word);
+      } else {
+        success = await ProgressService.saveWordNote(widget.word, noteText);
+      }
+
+      if (success) {
+        widget.onNoteSaved(noteText.isEmpty ? null : noteText);
+        Navigator.pop(context);
+      } else {
+        _showMessage('Failed to save note', isError: true);
+      }
+    } catch (e) {
+      _showMessage('Error saving note', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSaving = false;
+        });
+      }
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Themecolor.red : Themecolor.green,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Themecolor.white,
+      appBar: AppBar(
+        backgroundColor: Themecolor.orange,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios, color: Themecolor.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          'Edit Note',
+          style: GoogleFonts.poppins(
+            color: Themecolor.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 18.sp,
+          ),
+        ),
+        actions: [
+          if (widget.initialNote.isNotEmpty)
+            TextButton(
+              onPressed: isSaving ? null : () async {
+                _noteController.clear();
+                await _saveNote();
+              },
+              child: Text(
+                'Delete',
+                style: GoogleFonts.poppins(
+                  color: Themecolor.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: Padding(
+        padding: EdgeInsets.all(24.w),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Note for "${widget.word}"',
+              style: GoogleFonts.poppins(
+                fontSize: 20.sp,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+            SizedBox(height: 20.h),
+            Expanded(
+              child: TextField(
+                controller: _noteController,
+                maxLines: null,
+                expands: true,
+                textAlignVertical: TextAlignVertical.top,
+                decoration: InputDecoration(
+                  hintText: 'Add your personal notes, memory tricks, or examples...',
+                  hintStyle: GoogleFonts.poppins(
+                    fontSize: 14.sp,
+                    color: Themecolor.greyText,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12.r),
+                    borderSide: BorderSide(color: Themecolor.borderColor),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12.r),
+                    borderSide: BorderSide(color: Themecolor.orange, width: 2.w),
+                  ),
+                  contentPadding: EdgeInsets.all(16.w),
+                ),
+                style: GoogleFonts.poppins(
+                  fontSize: 16.sp,
+                  color: Colors.black87,
+                ),
+              ),
+            ),
+            SizedBox(height: 20.h),
+            SizedBox(
+              width: double.infinity,
+              height: 50.h,
+              child: ElevatedButton(
+                onPressed: isSaving ? null : _saveNote,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Themecolor.orange,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                ),
+                child: isSaving
+                    ? CircularProgressIndicator(color: Themecolor.white)
+                    : Text(
+                        'Save Note',
+                        style: GoogleFonts.poppins(
+                          color: Themecolor.white,
+                          fontSize: 16.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -18,6 +18,7 @@ class _NotesManagementPageState extends State<NotesManagementPage> {
   Map<String, String> allNotes = {};
   Map<String, String> filteredNotes = {};
   bool isLoading = true;
+  bool _isDisposed = false; // Add disposal tracking
 
   @override
   void initState() {
@@ -27,51 +28,66 @@ class _NotesManagementPageState extends State<NotesManagementPage> {
 
   @override
   void dispose() {
+    _isDisposed = true; // Mark as disposed
     _searchController.dispose();
     ttsService.stop();
     super.dispose();
   }
 
   Future<void> _loadNotes() async {
-    setState(() {
-      isLoading = true;
-    });
+    if (_isDisposed) return; // Check if disposed
+    
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+      });
+    }
 
     try {
       final notes = await ProgressService.getAllUserNotes();
-      setState(() {
-        allNotes = notes;
-        filteredNotes = notes;
-        isLoading = false;
-      });
+      if (mounted && !_isDisposed) {
+        setState(() {
+          allNotes = notes;
+          filteredNotes = notes;
+          isLoading = false;
+        });
+      }
     } catch (e) {
       print('Error loading notes: $e');
-      setState(() {
-        isLoading = false;
-      });
+      if (mounted && !_isDisposed) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
   void _filterNotes(String query) {
-    setState(() {
-      if (query.isEmpty) {
-        filteredNotes = allNotes;
-      } else {
-        filteredNotes = Map.fromEntries(
-          allNotes.entries.where((entry) =>
-              entry.key.toLowerCase().contains(query.toLowerCase()) ||
-              entry.value.toLowerCase().contains(query.toLowerCase())),
-        );
-      }
-    });
+    if (_isDisposed) return;
+    
+    if (mounted) {
+      setState(() {
+        if (query.isEmpty) {
+          filteredNotes = allNotes;
+        } else {
+          filteredNotes = Map.fromEntries(
+            allNotes.entries.where((entry) =>
+                entry.key.toLowerCase().contains(query.toLowerCase()) ||
+                entry.value.toLowerCase().contains(query.toLowerCase())),
+          );
+        }
+      });
+    }
   }
 
   Future<void> _editNote(String word, String currentNote) async {
+    if (_isDisposed) return;
+    
     final TextEditingController noteController = TextEditingController(text: currentNote);
     
     final result = await showDialog<String>(
       context: context,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16.r),
@@ -116,7 +132,10 @@ class _NotesManagementPageState extends State<NotesManagementPage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () {
+                noteController.dispose();
+                Navigator.pop(dialogContext);
+              },
               child: Text(
                 'Cancel',
                 style: GoogleFonts.poppins(
@@ -126,10 +145,8 @@ class _NotesManagementPageState extends State<NotesManagementPage> {
             ),
             TextButton(
               onPressed: () async {
-                final success = await ProgressService.deleteWordNote(word);
-                if (success) {
-                  Navigator.pop(context, '');
-                }
+                noteController.dispose();
+                Navigator.pop(dialogContext, '');
               },
               child: Text(
                 'Delete',
@@ -140,7 +157,9 @@ class _NotesManagementPageState extends State<NotesManagementPage> {
             ),
             ElevatedButton(
               onPressed: () {
-                Navigator.pop(context, noteController.text.trim());
+                final noteText = noteController.text.trim();
+                noteController.dispose();
+                Navigator.pop(dialogContext, noteText);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Themecolor.orange,
@@ -160,33 +179,47 @@ class _NotesManagementPageState extends State<NotesManagementPage> {
       },
     );
 
-    if (result != null) {
-      if (result.isEmpty) {
-        // Delete note
-        setState(() {
-          allNotes.remove(word);
-          filteredNotes.remove(word);
-        });
-        _showMessage('Note deleted');
-      } else {
-        // Update note
-        final success = await ProgressService.saveWordNote(word, result);
-        if (success) {
-          setState(() {
-            allNotes[word] = result;
-            if (filteredNotes.containsKey(word)) {
-              filteredNotes[word] = result;
-            }
-          });
-          _showMessage('Note updated');
+    if (result != null && mounted && !_isDisposed) {
+      try {
+        bool success = false;
+        
+        if (result.isEmpty) {
+          // Delete note
+          success = await ProgressService.deleteWordNote(word);
+          if (success) {
+            setState(() {
+              allNotes.remove(word);
+              filteredNotes.remove(word);
+            });
+            _showMessage('Note deleted');
+          }
         } else {
+          // Update note
+          success = await ProgressService.saveWordNote(word, result);
+          if (success) {
+            setState(() {
+              allNotes[word] = result;
+              if (filteredNotes.containsKey(word)) {
+                filteredNotes[word] = result;
+              }
+            });
+            _showMessage('Note updated');
+          }
+        }
+        
+        if (!success) {
           _showMessage('Failed to update note', isError: true);
         }
+      } catch (e) {
+        print('Error updating note: $e');
+        _showMessage('Error updating note', isError: true);
       }
     }
   }
 
   void _showMessage(String message, {bool isError = false}) {
+    if (!mounted || _isDisposed) return;
+    
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),

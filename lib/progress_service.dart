@@ -6,8 +6,13 @@ class ProgressService {
 
   // Get current user ID helper
   static Future<String?> _getCurrentUserId() async {
-    final user = await AuthService.getCurrentUser();
-    return user?['id'];
+    try {
+      final user = await AuthService.getCurrentUser();
+      return user?['id'];
+    } catch (e) {
+      print('Error getting current user ID: $e');
+      return null;
+    }
   }
 
   // Record when user attempts a word
@@ -18,9 +23,13 @@ class ProgressService {
   }) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return false;
+      if (userId == null) {
+        print('No user logged in for recording word attempt');
+        return false;
+      }
 
       await _db.recordWordAttempt(userId, word, isCorrect, newStatus: customStatus);
+      print('Word attempt recorded successfully for: $word');
       return true;
     } catch (e) {
       print('Error recording word attempt: $e');
@@ -32,9 +41,13 @@ class ProgressService {
   static Future<bool> markWordAsMastered(String word) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return false;
+      if (userId == null) {
+        print('No user logged in for marking word as mastered');
+        return false;
+      }
 
       await _db.markWordAsMastered(userId, word);
+      print('Word marked as mastered: $word');
       return true;
     } catch (e) {
       print('Error marking word as mastered: $e');
@@ -46,9 +59,13 @@ class ProgressService {
   static Future<bool> toggleBookmark(String word) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return false;
+      if (userId == null) {
+        print('No user logged in for toggling bookmark');
+        return false;
+      }
 
       await _db.toggleBookmark(userId, word);
+      print('Bookmark toggled successfully for: $word');
       return true;
     } catch (e) {
       print('Error toggling bookmark: $e');
@@ -60,7 +77,10 @@ class ProgressService {
   static Future<bool> isWordBookmarked(String word) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return false;
+      if (userId == null) {
+        print('No user logged in for checking bookmark status');
+        return false;
+      }
 
       return await _db.isWordBookmarked(userId, word);
     } catch (e) {
@@ -73,7 +93,10 @@ class ProgressService {
   static Future<List<Map<String, dynamic>>> getWordsBySetWithProgress(int setNumber) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return [];
+      if (userId == null) {
+        print('No user logged in for getting words with progress');
+        return [];
+      }
 
       return await _db.getWordsBySetWithProgress(setNumber, userId);
     } catch (e) {
@@ -111,7 +134,10 @@ class ProgressService {
   static Future<Map<String, dynamic>> getUserStatistics() async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return {};
+      if (userId == null) {
+        print('No user logged in for getting statistics');
+        return {};
+      }
 
       return await _db.getUserStatistics(userId);
     } catch (e) {
@@ -155,7 +181,10 @@ class ProgressService {
   static Future<List<String>> getUserBookmarks() async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return [];
+      if (userId == null) {
+        print('No user logged in for getting bookmarks');
+        return [];
+      }
 
       return await _db.getUserBookmarks(userId);
     } catch (e) {
@@ -164,13 +193,22 @@ class ProgressService {
     }
   }
 
-  // NOTES METHODS
+  // NOTES METHODS - Fixed version
   static Future<bool> saveWordNote(String word, String note) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return false;
+      if (userId == null) {
+        print('No user logged in for saving note');
+        return false;
+      }
+
+      if (note.trim().isEmpty) {
+        print('Empty note provided, deleting instead');
+        return await deleteWordNote(word);
+      }
 
       await _db.saveWordNote(userId, word, note.trim());
+      print('Note saved successfully for word: $word');
       return true;
     } catch (e) {
       print('Error saving word note: $e');
@@ -181,9 +219,13 @@ class ProgressService {
   static Future<String?> getWordNote(String word) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return null;
+      if (userId == null) {
+        print('No user logged in for getting note');
+        return null;
+      }
 
-      return await _db.getWordNote(userId, word);
+      final note = await _db.getWordNote(userId, word);
+      return note;
     } catch (e) {
       print('Error getting word note: $e');
       return null;
@@ -193,9 +235,13 @@ class ProgressService {
   static Future<bool> deleteWordNote(String word) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return false;
+      if (userId == null) {
+        print('No user logged in for deleting note');
+        return false;
+      }
 
       await _db.deleteWordNote(userId, word);
+      print('Note deleted successfully for word: $word');
       return true;
     } catch (e) {
       print('Error deleting word note: $e');
@@ -206,9 +252,14 @@ class ProgressService {
   static Future<Map<String, String>> getAllUserNotes() async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return {};
+      if (userId == null) {
+        print('No user logged in for getting all notes');
+        return {};
+      }
 
-      return await _db.getAllUserNotes(userId);
+      final notes = await _db.getAllUserNotes(userId);
+      print('Retrieved ${notes.length} notes for current user');
+      return notes;
     } catch (e) {
       print('Error getting all user notes: $e');
       return {};
@@ -219,7 +270,10 @@ class ProgressService {
   static Future<Map<String, dynamic>> getWordWithAllProgress(String word) async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return {};
+      if (userId == null) {
+        print('No user logged in for getting word with all progress');
+        return {};
+      }
 
       return await _db.getWordWithAllProgress(userId, word);
     } catch (e) {
@@ -232,9 +286,13 @@ class ProgressService {
   static Future<bool> resetUserProgress() async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return false;
+      if (userId == null) {
+        print('No user logged in for resetting progress');
+        return false;
+      }
 
       await _db.resetUserProgress(userId);
+      print('User progress reset successfully');
       return true;
     } catch (e) {
       print('Error resetting user progress: $e');
@@ -272,7 +330,10 @@ class ProgressService {
   static Future<int> getWordsMasteredToday() async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return 0;
+      if (userId == null) {
+        print('No user logged in for getting words mastered today');
+        return 0;
+      }
 
       final db = await _db.database;
       final today = DateTime.now();
@@ -298,7 +359,10 @@ class ProgressService {
   static Future<Map<String, dynamic>> exportUserData() async {
     try {
       final userId = await _getCurrentUserId();
-      if (userId == null) return {};
+      if (userId == null) {
+        print('No user logged in for exporting data');
+        return {};
+      }
 
       final stats = await getUserStatistics();
       final bookmarks = await getUserBookmarks();
